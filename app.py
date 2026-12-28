@@ -441,6 +441,7 @@ def build_payload(data_dir: pathlib.Path) -> dict[str, Any]:
         "messages": messages,
         "links": extract_shared_links(messages, announcements),
         "notebooks": read_json(data_dir / "notebooklm_map.json", {}),
+        "gameState": read_json(data_dir / "game_state.json", {}),
         "sources": {
             "courses": sources.get("courses") or [],
             "whatsappGroups": sources.get("whatsapp_academic_groups") or [],
@@ -1393,6 +1394,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       messages: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
       links: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`,
       notebooks: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>`,
+      game: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 22 8 12 14 2 8 12 2"/><path d="m2 14 10 6 10-6"/><path d="m2 11 10 6 10-6"/></svg>`,
       sources: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>`
     };
 
@@ -1605,7 +1607,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         </div>`;
     };
 
-    const VALID_TABS = new Set(["overview", "exams", "grades", "assignments", "announcements", "files", "messages", "links", "notebooks", "sources"]);
+    const VALID_TABS = new Set(["overview", "exams", "grades", "assignments", "announcements", "files", "messages", "links", "notebooks", "game", "sources"]);
     const initialHashTab = String(window.location.hash || "").replace(/^#/, "").trim().toLowerCase();
     let activeTab = VALID_TABS.has(initialHashTab) ? initialHashTab : "overview";
     let searchQuery = "";
@@ -1641,6 +1643,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         { id: "messages", label: "Messages", count: (DATA.messages || []).length },
         { id: "links", label: "Links", count: (DATA.links || []).length },
         { id: "notebooks", label: "NotebookLM", count: Object.keys(DATA.notebooks || {}).length },
+        { id: "game", label: "Sanctuary Isle", count: `Lv.${gameLevelInfo(getGameState().xp).lv}` },
         { id: "sources", label: "Setup & Sync", count: ((DATA.sources?.telegramGroups || []).length + (DATA.sources?.whatsappGroups || []).length) },
       ];
     }
@@ -1691,7 +1694,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       const groups = [
         { label: "Command", ids: ["overview", "exams", "grades", "assignments"] },
         { label: "Knowledge", ids: ["announcements", "files", "messages", "links"] },
-        { label: "Intelligence", ids: ["notebooks", "sources"] },
+        { label: "Intelligence & Play", ids: ["notebooks", "game", "sources"] },
       ];
       bar.innerHTML = groups.map(grp => `
         <div class="space-y-1">
@@ -1955,6 +1958,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 </button>
                 <button type="button" data-jump="files" class="magnetic-btn px-4 py-2.5 text-xs font-semibold rounded-xl bg-[var(--card-solid)] hover:bg-[var(--card-hover)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer transition flex items-center gap-2">
                   ${ICONS.files} Vault (${allFiles.length})
+                </button>
+                <button type="button" data-jump="game" class="magnetic-btn px-4 py-2.5 text-xs font-semibold rounded-xl gold-badge cursor-pointer transition flex items-center gap-2">
+                  ${ICONS.game} Sanctuary Isle
                 </button>
               </div>
             </div>
@@ -3125,6 +3131,934 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       `;
     }
 
+
+    // =========================================================================
+    // Sanctuary Isle — Cozy Isometric Floating Island Builder & Study RPG
+    // =========================================================================
+    const GAME_GRID = 6;
+    const GAME_STORAGE_KEY = "iium-sanctuary-isle-v1";
+    const GAME_RANKS = [
+      "Apprentice", "Scribe", "Seeker", "Artisan", "Keeper",
+      "Luminary", "Architect", "Sage", "Visionary", "Grand Scholar",
+    ];
+    const GAME_BUILDINGS = [
+      { id: "tree",        name: "Blossom Tree",   cost: 20,  unlockLv: 1, tag: "Sakura" },
+      { id: "lantern",     name: "Golden Lantern", cost: 35,  unlockLv: 1, tag: "Glow" },
+      { id: "pond",        name: "Koi Pond",       cost: 50,  unlockLv: 1, tag: "Water" },
+      { id: "gazebo",      name: "Pavilion",       cost: 75,  unlockLv: 2, tag: "Study" },
+      { id: "library",     name: "Wisdom Library", cost: 120, unlockLv: 3, tag: "Dome" },
+      { id: "observatory", name: "Observatory",    cost: 180, unlockLv: 4, tag: "Stars" },
+      { id: "shrine",      name: "Star Crystal",   cost: 250, unlockLv: 5, tag: "Aurora" },
+    ];
+    const GAME_MOODS = [
+      { id: "auto",   label: "Auto" },
+      { id: "sunset", label: "Golden Hour" },
+      { id: "night",  label: "Starry Night" },
+      { id: "sakura", label: "Sakura" },
+      { id: "rain",   label: "Cozy Rain" },
+    ];
+
+    let gameState = null;
+    let gameTool = "tree"; // building id or "remove"
+    let gameStopFn = null;
+    let gameEffects = { particles: [], floats: [], shake: 0, bounceMap: {}, lumiJump: 0 };
+    let gameFocusTimer = null;
+    let gameFocus = { running: false, totalSec: 25 * 60, remainSec: 25 * 60, course: "", presetMin: 25 };
+    let gameSfxCtx = null;
+
+    function gameXpForLevel(lv) {
+      return 80 + (lv - 1) * 55;
+    }
+
+    function gameLevelInfo(xp) {
+      let lv = 1;
+      let left = Math.max(0, Number(xp) || 0);
+      while (lv < 20 && left >= gameXpForLevel(lv)) {
+        left -= gameXpForLevel(lv);
+        lv++;
+      }
+      const need = gameXpForLevel(lv);
+      const rank = GAME_RANKS[Math.min(GAME_RANKS.length - 1, lv - 1)];
+      return { lv, rank, cur: left, need, pct: Math.min(100, (left / Math.max(1, need)) * 100) };
+    }
+
+    function defaultGameState() {
+      const submittedReal = (DATA.assignments || []).filter(a => a.submitted).length;
+      const bonusStars = Math.min(180, submittedReal * 12);
+      const bonusXp = Math.min(220, submittedReal * 15);
+      return {
+        xp: 40 + bonusXp,
+        stars: 140 + bonusStars,
+        focusMinutes: 0,
+        streak: 1,
+        lastFocusDay: "",
+        mood: "auto",
+        sfx: true,
+        tiles: {
+          "1,1": "tree",
+          "2,2": "pond",
+          "1,3": "lantern",
+          "4,1": "tree",
+        },
+        completedQuests: [],
+        customQuests: [],
+        seededBonus: submittedReal,
+      };
+    }
+
+    function getGameState() {
+      if (gameState) return gameState;
+      const srv = DATA.gameState;
+      if (srv && typeof srv === "object" && srv.tiles) {
+        gameState = { ...defaultGameState(), ...srv, tiles: { ...srv.tiles } };
+        return gameState;
+      }
+      try {
+        const raw = localStorage.getItem(GAME_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.tiles) {
+            gameState = { ...defaultGameState(), ...parsed, tiles: { ...parsed.tiles } };
+            return gameState;
+          }
+        }
+      } catch {}
+      gameState = defaultGameState();
+      return gameState;
+    }
+
+    let _gameSaveTimer = null;
+    function saveGameState() {
+      const st = getGameState();
+      try { localStorage.setItem(GAME_STORAGE_KEY, JSON.stringify(st)); } catch {}
+      DATA.gameState = st;
+      if (window.location.protocol === "file:") return;
+      clearTimeout(_gameSaveTimer);
+      _gameSaveTimer = setTimeout(async () => {
+        try {
+          await fetch("/api/game", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(st),
+          });
+        } catch {}
+      }, 280);
+    }
+
+    function playChime(kind = "place") {
+      const st = getGameState();
+      if (!st.sfx) return;
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!gameSfxCtx) gameSfxCtx = new AC();
+        if (gameSfxCtx.state === "suspended") gameSfxCtx.resume();
+        const notes = kind === "level" ? [523.25, 659.25, 783.99, 1046.5]
+          : kind === "reward" ? [523.25, 659.25, 880]
+          : kind === "remove" ? [392, 329.63]
+          : [587.33, 783.99];
+        const t0 = gameSfxCtx.currentTime;
+        notes.forEach((f, idx) => {
+          const osc = gameSfxCtx.createOscillator();
+          const gain = gameSfxCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = f;
+          const stAt = t0 + idx * 0.065;
+          gain.gain.setValueAtTime(0.0001, stAt);
+          gain.gain.exponentialRampToValueAtTime(0.09, stAt + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, stAt + 0.42);
+          osc.connect(gain).connect(gameSfxCtx.destination);
+          osc.start(stAt);
+          osc.stop(stAt + 0.45);
+        });
+      } catch {}
+    }
+
+    function spawnJuice(cx, cy, color, label, count = 18) {
+      gameEffects.shake = Math.max(gameEffects.shake, 3.2);
+      gameEffects.lumiJump = 1.0;
+      for (let i = 0; i < count; i++) {
+        const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const spd = 1.2 + Math.random() * 2.8;
+        gameEffects.particles.push({
+          x: cx, y: cy,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd - 1.6,
+          r: 2 + Math.random() * 2.5,
+          life: 1,
+          decay: 0.018 + Math.random() * 0.015,
+          color: i % 2 === 0 ? color : "#F6E3B4",
+        });
+      }
+      if (label) {
+        gameEffects.floats.push({ x: cx, y: cy - 18, text: label, life: 1, color: color || "#F6E3B4" });
+      }
+    }
+
+    function gameAward(stars, xp, label) {
+      const st = getGameState();
+      const prevLv = gameLevelInfo(st.xp).lv;
+      st.stars = Math.max(0, (Number(st.stars) || 0) + stars);
+      st.xp = Math.max(0, (Number(st.xp) || 0) + xp);
+      const nextLv = gameLevelInfo(st.xp).lv;
+      saveGameState();
+      if (nextLv > prevLv) {
+        playChime("level");
+        showStatus(`🎉 Level Up! You reached Scholar Lv.${nextLv} — ${gameLevelInfo(st.xp).rank}! New buildings unlocked!`);
+        spawnJuice(gameEffects.lastCenterX || 320, gameEffects.lastCenterY || 220, "#34D399", `LEVEL ${nextLv}!`, 28);
+      } else {
+        playChime("reward");
+        spawnJuice(gameEffects.lastCenterX || 320, gameEffects.lastCenterY || 220, "#FBBF24", label || `+${stars}★  +${xp} XP`, 18);
+      }
+      renderTabs();
+    }
+
+    function getFocusCourseOptions() {
+      const set = new Set();
+      (DATA.exams || []).forEach(e => { if (e.code) set.add(String(e.code).replace(/\s+/g, "").toUpperCase()); });
+      (DATA.courseFiles || []).forEach(f => { if (f.course_code) set.add(String(f.course_code).replace(/\s+/g, "").toUpperCase()); });
+      (DATA.assignments || []).forEach(a => { if (a.course) set.add(String(a.course).replace(/\s+/g, "").toUpperCase()); });
+      return Array.from(set).sort();
+    }
+
+    function fmtTimerMMSS(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+    }
+
+    function renderGame() {
+      const st = getGameState();
+      const li = gameLevelInfo(st.xp);
+      const courses = getFocusCourseOptions();
+      if (!gameFocus.course && courses.length) gameFocus.course = courses[0];
+      const pendingAssigns = (DATA.assignments || [])
+        .map((a, idx) => ({ ...a, _qid: `assign:${a.course}:${a.name}`.slice(0, 110), _idx: idx }))
+        .filter(a => !a.submitted);
+      const completedSet = new Set(st.completedQuests || []);
+      const focusPct = gameFocus.totalSec > 0 ? ((gameFocus.totalSec - gameFocus.remainSec) / gameFocus.totalSec) * 100 : 0;
+      const placedCount = Object.keys(st.tiles || {}).length;
+
+      return `
+        <div class="space-y-5 reveal">
+          <!-- Editorial RPG Status Banner -->
+          ${editorialBanner({
+            eyebrow: `Sanctuary Isle · Study RPG & Cozy Island Builder`,
+            title: `Scholar <span class="italic font-normal text-[var(--primary)]">Lv.${li.lv} ${esc(li.rank)}</span>`,
+            subtitle: "Finish assignments, run Focus Sprints, and earn Starlight to grow your own glowing isometric island with Lumi your study spirit.",
+            stats: [
+              { label: "Starlight", id: "gameStarStat", value: `${st.stars} ★`, color: "var(--accent)" },
+              { label: "XP", id: "gameXpStat", value: `${li.cur}/${li.need}` },
+              { label: "Focus Min", id: "gameMinStat", value: `${st.focusMinutes}m`, color: "var(--success)" },
+              { label: "Streak", value: `${st.streak}d` },
+            ],
+          })}
+
+          <!-- XP Bar -->
+          <div class="surface-card rounded-2xl px-5 py-3 flex flex-wrap items-center gap-4">
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="gold-badge px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold">LV.${li.lv}</span>
+              <span class="text-xs font-semibold">${esc(li.rank)}</span>
+            </div>
+            <div class="flex-1 min-w-[160px] h-2.5 rounded-full bg-[var(--secondary)] overflow-hidden border border-[var(--border)]">
+              <div class="h-full rounded-full transition-all duration-500" style="width:${li.pct.toFixed(1)}%;background:linear-gradient(90deg,var(--primary),var(--accent));"></div>
+            </div>
+            <span class="text-[11px] font-mono text-[var(--muted-foreground)] shrink-0">${li.cur} / ${li.need} XP &middot; ${placedCount}/36 tiles built</span>
+            <button type="button" id="gameSfxBtn" class="px-2.5 py-1 text-[10px] font-mono rounded-full border border-[var(--border)] bg-[var(--card-solid)] hover:border-[var(--accent)] cursor-pointer transition">${st.sfx ? "🔊 Chimes ON" : "🔇 Chimes OFF"}</button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <!-- Left / Main Isometric Island Stage -->
+            <div class="lg:col-span-8 space-y-3">
+              <div class="relative rounded-3xl overflow-hidden border border-[var(--border)] shadow-xl">
+                <canvas id="gameCanvas" class="w-full block cursor-pointer" style="height:440px;" aria-label="Sanctuary Isle Isometric Builder"></canvas>
+
+                <!-- Top Floating Hint Badge -->
+                <div class="absolute top-3.5 left-4 pointer-events-none flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-mono bg-black/40 text-white backdrop-blur-md border border-white/15">
+                  <span class="w-2 h-2 rounded-full bg-[#34D399] pulse-dot"></span>
+                  <span id="gameToolHint">${gameTool === "remove" ? "Click a building to reclaim 70% ★" : `Click an empty tile to build ${GAME_BUILDINGS.find(b => b.id === gameTool)?.name || ""}`}</span>
+                </div>
+
+                <!-- Atmosphere Mood Overlay Bar -->
+                <div class="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-center gap-1.5">
+                  ${GAME_MOODS.map(m => `
+                    <button type="button" data-game-mood="${m.id}" class="px-2.5 py-1 rounded-full text-[10px] font-mono cursor-pointer transition backdrop-blur-md border ${
+                      (st.mood || "auto") === m.id
+                        ? "bg-[#E4BD68] text-[#05130E] border-[#E4BD68] font-semibold shadow-sm"
+                        : "bg-black/40 text-white/90 border-white/20 hover:bg-black/60"
+                    }">${esc(m.label)}</button>
+                  `).join("")}
+                </div>
+              </div>
+
+              <!-- Build Palette Dock -->
+              <div class="surface-card rounded-2xl p-3 flex flex-wrap items-center gap-2">
+                ${GAME_BUILDINGS.map(b => {
+                  const locked = li.lv < b.unlockLv;
+                  const canAfford = st.stars >= b.cost;
+                  const selected = gameTool === b.id;
+                  return `
+                    <button type="button" data-game-tool="${b.id}" ${locked ? "disabled" : ""}
+                      class="flex-1 min-w-[92px] px-2.5 py-2 rounded-xl border text-left transition cursor-pointer ${
+                        locked
+                          ? "opacity-45 cursor-not-allowed border-[var(--border)] bg-[var(--secondary)]/40"
+                          : selected
+                            ? "border-[var(--accent)] bg-[var(--accent)]/15 shadow-sm ring-1 ring-[var(--accent)]/40"
+                            : "border-[var(--border)] bg-[var(--card-solid)] hover:border-[var(--primary)]"
+                      }">
+                      <div class="flex items-center justify-between gap-1">
+                        <span class="text-[11px] font-semibold truncate">${esc(b.name)}</span>
+                      </div>
+                      <div class="flex items-center justify-between gap-1 mt-0.5 text-[10px] font-mono">
+                        <span class="${canAfford && !locked ? "text-[var(--accent)] font-semibold" : "text-[var(--muted-foreground)]"}">${locked ? `Lv.${b.unlockLv}` : `${b.cost} ★`}</span>
+                        <span class="text-[var(--muted-foreground)]">${esc(b.tag)}</span>
+                      </div>
+                    </button>`;
+                }).join("")}
+                <button type="button" data-game-tool="remove"
+                  class="px-3 py-2 rounded-xl border text-[11px] font-mono font-medium cursor-pointer transition ${
+                    gameTool === "remove"
+                      ? "border-[var(--error)] bg-[var(--error)]/15 text-[var(--error)]"
+                      : "border-[var(--border)] bg-[var(--card-solid)] text-[var(--muted-foreground)] hover:text-[var(--error)]"
+                  }">Clear (70%)</button>
+              </div>
+            </div>
+
+            <!-- Right Rail: Focus Sprint Timer + Quest Board -->
+            <aside class="lg:col-span-4 space-y-4">
+              <!-- Focus Sprint Card -->
+              <section class="surface-card rounded-3xl p-5 space-y-4" style="border-top:3px solid var(--accent);">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <div class="text-[10px] font-mono uppercase tracking-[0.14em] text-[var(--accent)] font-semibold">Focus Sprint</div>
+                    <h3 class="font-display text-base font-semibold">Study With Lumi</h3>
+                  </div>
+                  ${gameFocus.course ? courseAvatar(gameFocus.course, 36) : ""}
+                </div>
+
+                ${courses.length ? `
+                  <select id="gameCourseSel" class="w-full px-3 py-1.5 text-xs rounded-xl border border-[var(--border)] bg-[var(--card-solid)] text-[var(--foreground)] focus:outline-none">
+                    ${courses.map(c => `<option value="${esc(c)}" ${gameFocus.course === c ? "selected" : ""}>${esc(c)} · ${esc(courseMeta(c).shortName || courseMeta(c).fullName)}</option>`).join("")}
+                  </select>
+                ` : ""}
+
+                <div class="flex items-center justify-center py-1">
+                  <div class="relative inline-flex items-center justify-center" style="width:136px;height:136px;">
+                    <svg width="136" height="136" viewBox="0 0 136 136" class="-rotate-90">
+                      <circle cx="68" cy="68" r="58" fill="none" stroke="var(--secondary)" stroke-width="9"/>
+                      <circle id="gameTimerArc" cx="68" cy="68" r="58" fill="none" stroke="var(--primary)" stroke-width="9" stroke-linecap="round"
+                              stroke-dasharray="${(2*Math.PI*58).toFixed(2)}" stroke-dashoffset="${((2*Math.PI*58)*(1-focusPct/100)).toFixed(2)}" class="ring-progress"/>
+                    </svg>
+                    <div class="absolute text-center">
+                      <div id="gameTimerText" class="font-mono text-2xl font-semibold tabular-nums">${fmtTimerMMSS(gameFocus.remainSec)}</div>
+                      <div class="text-[9px] font-mono uppercase tracking-widest text-[var(--muted-foreground)] mt-0.5">+${Math.max(15, gameFocus.presetMin * 2)}★ reward</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="flex justify-center gap-1.5">
+                  ${[1, 15, 25, 45].map(min => `
+                    <button type="button" data-game-preset="${min}" class="px-2.5 py-1 text-[10px] font-mono rounded-full border cursor-pointer transition ${
+                      gameFocus.presetMin === min ? "gold-badge font-semibold" : "border-[var(--border)] bg-[var(--card-solid)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                    }">${min}m</button>
+                  `).join("")}
+                </div>
+
+                <div class="flex gap-2">
+                  <button type="button" id="gameStartBtn" class="btn-primary-solid flex-1 py-2 rounded-xl text-xs font-semibold cursor-pointer transition">${gameFocus.running ? "Pause" : "Start Focus"}</button>
+                  <button type="button" id="gameResetBtn" class="px-3 py-2 rounded-xl text-xs border border-[var(--border)] bg-[var(--card-solid)] hover:bg-[var(--secondary)] cursor-pointer transition">Reset</button>
+                </div>
+              </section>
+
+              <!-- Project & Assignment Quest Board -->
+              <section class="surface-card rounded-3xl p-5 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <div class="text-[10px] font-mono uppercase tracking-[0.14em] text-[var(--primary)] font-semibold">Live Quests</div>
+                    <h3 class="font-display text-base font-semibold">Projects &amp; Tasks</h3>
+                  </div>
+                  <span class="emerald-badge px-2 py-0.5 rounded-full text-[10px] font-mono">+30–60 XP</span>
+                </div>
+
+                <form id="gameQuestForm" class="flex gap-1.5">
+                  <input id="gameQuestInput" type="text" placeholder="Add a project milestone..." class="flex-1 min-w-0 px-3 py-1.5 text-xs rounded-xl border border-[var(--border)] bg-[var(--card-solid)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/35"/>
+                  <button type="submit" class="btn-primary-solid px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer shrink-0">Add</button>
+                </form>
+
+                <div class="space-y-2 max-h-[280px] overflow-y-auto pr-0.5">
+                  ${(st.customQuests || []).map((q, i) => `
+                    <div class="rounded-xl px-3 py-2 border border-[var(--border)] bg-[var(--card-solid)] flex items-center justify-between gap-2 ${q.done ? "opacity-55" : ""}">
+                      <button type="button" data-game-cq-done="${i}" class="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer">
+                        <span class="w-4 h-4 rounded-md border flex items-center justify-center shrink-0 text-[10px] ${q.done ? "bg-[var(--success)] border-[var(--success)] text-white" : "border-[var(--border)]"}">${q.done ? "✓" : ""}</span>
+                        <span class="text-xs truncate ${q.done ? "line-through text-[var(--muted-foreground)]" : "font-medium"}">${esc(q.text)}</span>
+                      </button>
+                      <span class="text-[9px] font-mono text-[var(--accent)] shrink-0">+30★</span>
+                      <button type="button" data-game-cq-del="${i}" class="text-[11px] text-[var(--muted-foreground)] hover:text-[var(--error)] cursor-pointer px-1">&times;</button>
+                    </div>
+                  `).join("")}
+
+                  ${pendingAssigns.slice(0, 6).map(a => {
+                    const done = completedSet.has(a._qid);
+                    const m = courseMeta(a.course);
+                    return `
+                      <button type="button" data-game-aq="${esc(a._qid)}" ${done ? "disabled" : ""}
+                        class="w-full rounded-xl px-3 py-2 border border-[var(--border)] bg-[var(--card-solid)] hover:border-[var(--accent)] flex items-center justify-between gap-2 text-left transition ${done ? "opacity-50 cursor-default" : "cursor-pointer"}">
+                        <div class="flex items-center gap-2 min-w-0 flex-1">
+                          <span style="color:${courseColor(a.course)};" class="shrink-0 inline-flex">${m.svg(15)}</span>
+                          <div class="min-w-0">
+                            <div class="text-xs font-medium truncate ${done ? "line-through" : ""}">${esc(a.name)}</div>
+                            <div class="text-[10px] font-mono text-[var(--muted-foreground)] truncate">${esc(a.course)} &middot; ${esc(a.due || "No due")}</div>
+                          </div>
+                        </div>
+                        <span class="text-[9px] font-mono shrink-0 ${done ? "text-[var(--success)]" : "text-[var(--accent)] font-semibold"}">${done ? "✓ Claimed" : "+50★"}</span>
+                      </button>`;
+                  }).join("")}
+                </div>
+              </section>
+            </aside>
+          </div>
+        </div>
+      `;
+    }
+
+    function gameTickFocus() {
+      if (!gameFocus.running) return;
+      gameFocus.remainSec -= 1;
+      const txt = document.getElementById("gameTimerText");
+      const arc = document.getElementById("gameTimerArc");
+      if (txt) txt.textContent = fmtTimerMMSS(gameFocus.remainSec);
+      if (arc) {
+        const pct = Math.max(0, Math.min(100, ((gameFocus.totalSec - gameFocus.remainSec) / Math.max(1, gameFocus.totalSec)) * 100));
+        arc.setAttribute("stroke-dashoffset", ((2 * Math.PI * 58) * (1 - pct / 100)).toFixed(2));
+      }
+      if (gameFocus.remainSec <= 0) {
+        clearInterval(gameFocusTimer);
+        gameFocusTimer = null;
+        gameFocus.running = false;
+        const mins = gameFocus.presetMin;
+        const rewardStars = Math.max(15, mins * 2);
+        const rewardXp = Math.max(20, mins * 3);
+        const st = getGameState();
+        st.focusMinutes = (Number(st.focusMinutes) || 0) + mins;
+        const today = new Date().toISOString().slice(0, 10);
+        if (st.lastFocusDay !== today) {
+          const yest = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+          st.streak = st.lastFocusDay === yest ? (Number(st.streak) || 0) + 1 : Math.max(1, Number(st.streak) || 1);
+          st.lastFocusDay = today;
+        }
+        gameFocus.remainSec = gameFocus.totalSec;
+        gameAward(rewardStars, rewardXp, `Sprint Complete! +${rewardStars}★`);
+        showStatus(`Focus Sprint complete (${mins}m)! Earned +${rewardStars} ★ and +${rewardXp} XP.`);
+        if (activeTab === "game") renderPanel(false, true);
+      }
+    }
+
+    function initGameCanvas() {
+      if (gameStopFn) { gameStopFn(); gameStopFn = null; }
+      const canvas = document.getElementById("gameCanvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      let w = 680, h = 440, dpr = 1, rafId = 0, alive = true;
+      let hoverTile = null;
+      const TW = 66, TH = 33;
+      const origin = () => ({ ox: w / 2, oy: h * 0.36 });
+
+      const toScreen = (gx, gy, bob = 0) => {
+        const { ox, oy } = origin();
+        return { x: ox + (gx - gy) * (TW / 2), y: oy + (gx + gy) * (TH / 2) + bob };
+      };
+      const pickTile = (sx, sy, bob = 0) => {
+        const { ox, oy } = origin();
+        const dx = sx - ox;
+        const dy = sy - (oy + bob);
+        const gx = Math.floor((dx / (TW / 2) + dy / (TH / 2)) / 2);
+        const gy = Math.floor((dy / (TH / 2) - dx / (TW / 2)) / 2);
+        if (gx >= 0 && gx < GAME_GRID && gy >= 0 && gy < GAME_GRID) return { gx, gy };
+        return null;
+      };
+
+      const resize = () => {
+        const rect = canvas.getBoundingClientRect();
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        w = Math.max(320, rect.width || 680);
+        h = 440;
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        gameEffects.lastCenterX = w / 2;
+        gameEffects.lastCenterY = h / 2;
+      };
+
+      // Weather particles (petals, fireflies, or raindrops)
+      const ambient = Array.from({ length: 34 }, () => ({
+        x: Math.random() * 800, y: Math.random() * 440,
+        vx: (Math.random() - 0.5) * 0.6, vy: 0.4 + Math.random() * 0.9,
+        s: 1.5 + Math.random() * 2.5, ph: Math.random() * Math.PI * 2,
+      }));
+
+      // Lumi study spirit wandering state
+      let lumi = { gx: 2.5, gy: 3.5, tx: 3, ty: 3, wait: 60 };
+
+      const drawDiamond = (cx, cy, tw, th, fill, stroke) => {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + tw / 2, cy + th / 2);
+        ctx.lineTo(cx, cy + th);
+        ctx.lineTo(cx - tw / 2, cy + th / 2);
+        ctx.closePath();
+        if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+        if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+      };
+
+      const drawBox = (cx, cy, bw, bd, bh, cTop, cLeft, cRight) => {
+        // top
+        drawDiamond(cx, cy - bh, bw, bd, cTop);
+        // left
+        ctx.beginPath();
+        ctx.moveTo(cx - bw / 2, cy - bh + bd / 2);
+        ctx.lineTo(cx, cy - bh + bd);
+        ctx.lineTo(cx, cy + bd);
+        ctx.lineTo(cx - bw / 2, cy + bd / 2);
+        ctx.closePath();
+        ctx.fillStyle = cLeft; ctx.fill();
+        // right
+        ctx.beginPath();
+        ctx.moveTo(cx + bw / 2, cy - bh + bd / 2);
+        ctx.lineTo(cx, cy - bh + bd);
+        ctx.lineTo(cx, cy + bd);
+        ctx.lineTo(cx + bw / 2, cy + bd / 2);
+        ctx.closePath();
+        ctx.fillStyle = cRight; ctx.fill();
+      };
+
+      const drawStructure = (type, cx, cy, t, moodNight, scaleY = 1) => {
+        ctx.save();
+        ctx.translate(cx, cy + TH / 2);
+        ctx.scale(2 - scaleY, scaleY);
+        const by = 0;
+        if (type === "tree") {
+          const sway = Math.sin(t * 1.6 + cx * 0.05) * 2.1;
+          ctx.fillStyle = "rgba(0,0,0,0.16)";
+          ctx.beginPath(); ctx.ellipse(0, 3, 18, 8, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#6B4226";
+          ctx.fillRect(-3.5, -24, 7, 24);
+          const puffs = [[-11 + sway * 0.7, -28, 12, "#F9A8D4"], [10 + sway * 0.8, -26, 11, "#F472B6"], [sway, -37, 15, "#FBCFE8"], [-2 + sway, -32, 10, "#FDF2F8"]];
+          puffs.forEach(([px, py, r, col]) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill(); });
+        } else if (type === "lantern") {
+          const glow = ctx.createRadialGradient(0, -34, 2, 0, -34, moodNight ? 68 : 42);
+          glow.addColorStop(0, moodNight ? "rgba(253,224,71,0.58)" : "rgba(251,191,36,0.34)");
+          glow.addColorStop(1, "rgba(251,191,36,0)");
+          ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, -34, moodNight ? 68 : 42, 0, Math.PI * 2); ctx.fill();
+          drawBox(0, -6, 14, 7, 6, "#D4AF37", "#92400E", "#78350F");
+          ctx.fillStyle = "#334155"; ctx.fillRect(-2.5, -34, 5, 28);
+          ctx.fillStyle = "#FEF08A"; ctx.beginPath(); ctx.roundRect(-6.5, -42, 13, 14, 4); ctx.fill();
+          ctx.strokeStyle = "#B45309"; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.fillStyle = "#D4AF37"; ctx.beginPath(); ctx.moveTo(-9, -41); ctx.lineTo(0, -50); ctx.lineTo(9, -41); ctx.closePath(); ctx.fill();
+        } else if (type === "pond") {
+          drawDiamond(0, -TH / 2 + 1, TW * 0.92, TH * 0.92, "#0EA5E9", "#0369A1");
+          drawDiamond(0, -TH / 2 + 4, TW * 0.78, TH * 0.78, "#38BDF8");
+          const ripple = (t * 0.8) % 1;
+          ctx.strokeStyle = `rgba(255,255,255,${(1 - ripple) * 0.55})`; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.ellipse(0, 1, 6 + ripple * 16, (6 + ripple * 16) * 0.48, 0, 0, Math.PI * 2); ctx.stroke();
+          // lily pad + lotus
+          ctx.fillStyle = "#22C55E"; ctx.beginPath(); ctx.ellipse(-10, -2, 7, 3.8, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#F9A8D4"; ctx.beginPath(); ctx.arc(-10, -4, 3, 0, Math.PI * 2); ctx.fill();
+          // swimming golden koi
+          const kx = Math.cos(t * 1.4) * 10, ky = Math.sin(t * 1.4) * 4.5 + 1;
+          ctx.fillStyle = "#F59E0B"; ctx.beginPath(); ctx.ellipse(kx, ky, 4.5, 2.2, Math.atan2(Math.cos(t * 1.4) * 0.5, -Math.sin(t * 1.4)), 0, Math.PI * 2); ctx.fill();
+        } else if (type === "gazebo") {
+          drawBox(0, -14, 44, 22, 6, "#F5F1E8", "#D6CFC0", "#BFB6A4");
+          [[-14, -10], [14, -10], [-14, 4], [14, 4]].forEach(([px, py]) => {
+            ctx.fillStyle = "#E7E2D5"; ctx.fillRect(px - 2, py - 24, 4, 24);
+          });
+          // emerald dome roof
+          ctx.fillStyle = "#0F766E"; ctx.beginPath(); ctx.ellipse(0, -32, 22, 11, 0, Math.PI, 0); ctx.lineTo(0, -20); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "#10B981"; ctx.beginPath(); ctx.arc(0, -34, 17, Math.PI, 0); ctx.fill();
+          ctx.strokeStyle = "#E4BD68"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(0, -32, 22, 7, 0, 0, Math.PI); ctx.stroke();
+          ctx.fillStyle = "#FDE047"; ctx.beginPath(); ctx.arc(0, -24, 3.2, 0, Math.PI * 2); ctx.fill();
+        } else if (type === "library") {
+          drawBox(0, -16, 48, 24, 28, "#F3EFE6", "#DFD7C8", "#C8BFAE");
+          // glowing arched windows
+          ctx.fillStyle = "#FDE68A";
+          ctx.beginPath(); ctx.roundRect(-14, -22, 6, 11, 3); ctx.roundRect(8, -22, 6, 11, 3); ctx.fill();
+          ctx.fillStyle = "#0F4C3A"; ctx.beginPath(); ctx.arc(0, -44, 18, Math.PI, 0); ctx.fill();
+          ctx.fillStyle = "#10B981"; ctx.beginPath(); ctx.arc(-4, -44, 12, Math.PI * 1.05, Math.PI * 1.85); ctx.fill();
+          ctx.strokeStyle = "#E4BD68"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -62); ctx.lineTo(0, -70); ctx.stroke();
+          ctx.fillStyle = "#FBBF24"; ctx.beginPath(); ctx.arc(0, -72, 3, 0, Math.PI * 2); ctx.fill();
+        } else if (type === "observatory") {
+          drawBox(0, -14, 40, 20, 26, "#E2E8F0", "#CBD5E1", "#94A3B8");
+          ctx.fillStyle = "#1E293B"; ctx.beginPath(); ctx.arc(0, -40, 18, Math.PI, 0); ctx.fill();
+          ctx.strokeStyle = "#E4BD68"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, -40, 18, Math.PI, 0); ctx.stroke();
+          const ang = -0.75 + Math.sin(t * 0.7) * 0.3;
+          ctx.save(); ctx.translate(0, -46); ctx.rotate(ang);
+          ctx.fillStyle = "#E4BD68"; ctx.fillRect(0, -3.5, 26, 7);
+          ctx.fillStyle = "#38BDF8"; ctx.beginPath(); ctx.arc(26, 0, 3.8, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        } else if (type === "shrine") {
+          drawBox(0, -12, 42, 21, 7, "#E2E8F0", "#CBD5E1", "#94A3B8");
+          const fy = -38 + Math.sin(t * 2.2) * 5;
+          const beam = ctx.createLinearGradient(0, fy, 0, -120);
+          beam.addColorStop(0, "rgba(52,211,153,0.42)"); beam.addColorStop(1, "rgba(52,211,153,0)");
+          ctx.fillStyle = beam; ctx.fillRect(-12, -120, 24, 120 + fy);
+          ctx.fillStyle = "rgba(52,211,153,0.85)";
+          ctx.beginPath(); ctx.moveTo(0, fy - 24); ctx.lineTo(13, fy); ctx.lineTo(0, fy + 16); ctx.lineTo(-13, fy); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "rgba(246,227,180,0.65)";
+          ctx.beginPath(); ctx.moveTo(0, fy - 24); ctx.lineTo(13, fy); ctx.lineTo(0, fy); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = "#F6E3B4"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(0, fy - 24); ctx.lineTo(13, fy); ctx.lineTo(0, fy + 16); ctx.lineTo(-13, fy); ctx.closePath(); ctx.stroke();
+        }
+        ctx.restore();
+      };
+
+      const drawLumi = (bob, t) => {
+        const p = toScreen(lumi.gx, lumi.gy, bob);
+        const jumpOffset = gameEffects.lumiJump > 0 ? Math.sin(gameEffects.lumiJump * Math.PI) * 20 : Math.abs(Math.sin(t * 3.2)) * 4;
+        const lx = p.x, ly = p.y + TH / 2 - 14 - jumpOffset;
+        if (gameFocus.running) {
+          const aura = ctx.createRadialGradient(lx, ly, 4, lx, ly, 36);
+          aura.addColorStop(0, "rgba(253,224,71,0.52)"); aura.addColorStop(1, "rgba(253,224,71,0)");
+          ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(lx, ly, 36, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = "rgba(0,0,0,0.18)"; ctx.beginPath(); ctx.ellipse(p.x, p.y + TH / 2 + 1, 9, 4, 0, 0, Math.PI * 2); ctx.fill();
+        // cute round body
+        ctx.fillStyle = "#FEF3C7"; ctx.beginPath(); ctx.arc(lx, ly, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#10B981"; ctx.lineWidth = 1.5; ctx.stroke();
+        // golden halo
+        ctx.strokeStyle = "#FBBF24"; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.ellipse(lx, ly - 14, 6.5, 2.2, 0, 0, Math.PI * 2); ctx.stroke();
+        // happy eyes & rosy cheeks
+        ctx.fillStyle = "#0F172A";
+        ctx.beginPath(); ctx.arc(lx - 3.3, ly - 1, 1.3, 0, Math.PI * 2); ctx.arc(lx + 3.3, ly - 1, 1.3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "rgba(244,114,182,0.55)";
+        ctx.beginPath(); ctx.arc(lx - 5.5, ly + 1.8, 1.7, 0, Math.PI * 2); ctx.arc(lx + 5.5, ly + 1.8, 1.7, 0, Math.PI * 2); ctx.fill();
+      };
+
+      const onMove = (e) => {
+        const r = canvas.getBoundingClientRect();
+        hoverTile = pickTile(e.clientX - r.left, e.clientY - r.top, Math.sin(tGlobal * 1.4) * 4);
+      };
+      const onLeave = () => { hoverTile = null; };
+      const onClick = (e) => {
+        const r = canvas.getBoundingClientRect();
+        const picked = pickTile(e.clientX - r.left, e.clientY - r.top, Math.sin(tGlobal * 1.4) * 4);
+        if (!picked) return;
+        const key = `${picked.gx},${picked.gy}`;
+        const st = getGameState();
+        const p = toScreen(picked.gx, picked.gy, Math.sin(tGlobal * 1.4) * 4);
+
+        if (gameTool === "remove") {
+          const existing = st.tiles[key];
+          if (!existing) return;
+          const b = GAME_BUILDINGS.find(x => x.id === existing);
+          const refund = Math.round((b?.cost || 20) * 0.7);
+          delete st.tiles[key];
+          st.stars += refund;
+          playChime("remove");
+          spawnJuice(p.x, p.y, "#F87171", `+${refund}★`, 10);
+          saveGameState();
+          renderPanel(false, true);
+          return;
+        }
+        if (st.tiles[key]) {
+          spawnJuice(p.x, p.y, "#E4BD68", "Tile occupied", 6);
+          return;
+        }
+        const b = GAME_BUILDINGS.find(x => x.id === gameTool);
+        if (!b) return;
+        if (gameLevelInfo(st.xp).lv < b.unlockLv) {
+          showStatus(`${b.name} unlocks at Scholar Lv.${b.unlockLv}.`, true);
+          return;
+        }
+        if (st.stars < b.cost) {
+          showStatus(`Need ${b.cost} ★ to build ${b.name} (you have ${st.stars} ★). Run a Focus Sprint or finish a Quest!`, true);
+          return;
+        }
+        st.stars -= b.cost;
+        st.tiles[key] = b.id;
+        gameEffects.bounceMap[key] = 0.01;
+        playChime("place");
+        spawnJuice(p.x, p.y, "#34D399", `${b.name}!`, 16);
+        saveGameState();
+        const starStat = document.getElementById("gameStarStat");
+        if (starStat) starStat.textContent = `${st.stars} ★`;
+        renderPanel(false, true);
+      };
+
+      canvas.addEventListener("pointermove", onMove, { passive: true });
+      canvas.addEventListener("pointerleave", onLeave, { passive: true });
+      canvas.addEventListener("click", onClick);
+
+      let tGlobal = 0;
+      const frame = () => {
+        rafId = 0;
+        if (!alive || !canvas.isConnected) return;
+        tGlobal += 0.016;
+        const st = getGameState();
+        const mood = st.mood === "auto" ? (document.documentElement.classList.contains("dark") ? "night" : "sunset") : st.mood;
+        const isNight = mood === "night";
+
+        // Sky backdrop gradient
+        const sky = ctx.createLinearGradient(0, 0, 0, h);
+        if (mood === "night") { sky.addColorStop(0, "#030B0A"); sky.addColorStop(0.6, "#0B2420"); sky.addColorStop(1, "#122E29"); }
+        else if (mood === "sakura") { sky.addColorStop(0, "#3B1D38"); sky.addColorStop(0.55, "#8B4C6E"); sky.addColorStop(1, "#F3C6D4"); }
+        else if (mood === "rain") { sky.addColorStop(0, "#0F1E28"); sky.addColorStop(0.6, "#1E3A47"); sky.addColorStop(1, "#2A4B58"); }
+        else { sky.addColorStop(0, "#1D3B35"); sky.addColorStop(0.45, "#6E6548"); sky.addColorStop(1, "#D4A359"); }
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+
+        // Stars / soft moon or sun disc
+        if (isNight || mood === "sakura") {
+          ctx.fillStyle = "rgba(255,250,220,0.8)";
+          for (let i = 0; i < 28; i++) {
+            const sx = (i * 97) % w, sy = (i * 53) % (h * 0.55);
+            const tw = 0.4 + 0.6 * Math.sin(tGlobal * 2 + i);
+            ctx.globalAlpha = tw * (isNight ? 0.9 : 0.4);
+            ctx.beginPath(); ctx.arc(sx, sy, (i % 3 === 0 ? 1.7 : 1), 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        }
+        const orbX = w * 0.82, orbY = h * 0.2;
+        const orbGrad = ctx.createRadialGradient(orbX, orbY, 8, orbX, orbY, 72);
+        orbGrad.addColorStop(0, isNight ? "rgba(246,227,180,0.9)" : "rgba(254,240,138,0.85)");
+        orbGrad.addColorStop(0.4, isNight ? "rgba(52,211,153,0.22)" : "rgba(251,191,36,0.28)");
+        orbGrad.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = orbGrad; ctx.beginPath(); ctx.arc(orbX, orbY, 72, 0, Math.PI * 2); ctx.fill();
+
+        ctx.save();
+        if (gameEffects.shake > 0.1) {
+          ctx.translate((Math.random() - 0.5) * gameEffects.shake, (Math.random() - 0.5) * gameEffects.shake);
+          gameEffects.shake *= 0.84;
+        }
+
+        const bob = Math.sin(tGlobal * 1.4) * 4;
+        // Island underside shadow
+        ctx.fillStyle = "rgba(0,0,0,0.28)";
+        ctx.beginPath(); ctx.ellipse(w / 2, h * 0.82, 160, 26, 0, 0, Math.PI * 2); ctx.fill();
+
+        // Floating limestone cliff base (left & right faces)
+        const leftCorner = toScreen(0, GAME_GRID, bob);
+        const frontCorner = toScreen(GAME_GRID, GAME_GRID, bob);
+        const rightCorner = toScreen(GAME_GRID, 0, bob);
+        ctx.beginPath();
+        ctx.moveTo(leftCorner.x, leftCorner.y + 4);
+        ctx.lineTo(frontCorner.x, frontCorner.y + 4);
+        ctx.lineTo(frontCorner.x, frontCorner.y + 52);
+        ctx.lineTo(leftCorner.x + 22, leftCorner.y + 38);
+        ctx.closePath();
+        ctx.fillStyle = isNight ? "#1E2925" : "#8D7B68"; ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(rightCorner.x, rightCorner.y + 4);
+        ctx.lineTo(frontCorner.x, frontCorner.y + 4);
+        ctx.lineTo(frontCorner.x, frontCorner.y + 52);
+        ctx.lineTo(rightCorner.x - 22, rightCorner.y + 38);
+        ctx.closePath();
+        ctx.fillStyle = isNight ? "#141D1A" : "#6C5B4B"; ctx.fill();
+
+        // Draw 6x6 turf tiles
+        for (let gx = 0; gx < GAME_GRID; gx++) {
+          for (let gy = 0; gy < GAME_GRID; gy++) {
+            const p = toScreen(gx, gy, bob);
+            const alt = (gx + gy) % 2 === 0;
+            const col = isNight
+              ? (alt ? "#145342" : "#114738")
+              : (alt ? "#228B5E" : "#1E7C53");
+            drawDiamond(p.x, p.y, TW, TH, col, "rgba(255,255,255,0.08)");
+            if (hoverTile && hoverTile.gx === gx && hoverTile.gy === gy) {
+              drawDiamond(p.x, p.y, TW, TH, gameTool === "remove" ? "rgba(248,113,113,0.28)" : "rgba(228,189,104,0.34)", "#F6E3B4");
+            }
+          }
+        }
+
+        // Update Lumi hopping
+        if (gameEffects.lumiJump > 0) gameEffects.lumiJump = Math.max(0, gameEffects.lumiJump - 0.03);
+        const dx = lumi.tx - lumi.gx, dy = lumi.ty - lumi.gy;
+        if (Math.hypot(dx, dy) > 0.04) {
+          lumi.gx += dx * 0.025; lumi.gy += dy * 0.025;
+        } else if (--lumi.wait <= 0) {
+          const open = [];
+          for (let x = 0; x < GAME_GRID; x++) for (let y = 0; y < GAME_GRID; y++) if (!st.tiles[`${x},${y}`]) open.push([x, y]);
+          if (open.length) {
+            const pick = open[Math.floor(Math.random() * open.length)];
+            lumi.tx = pick[0]; lumi.ty = pick[1];
+          }
+          lumi.wait = 90 + Math.floor(Math.random() * 140);
+        }
+
+        // Depth-sort buildings + Lumi
+        const drawList = [];
+        for (const [k, bType] of Object.entries(st.tiles || {})) {
+          const [gx, gy] = k.split(",").map(Number);
+          drawList.push({ sort: gx + gy, kind: "b", key: k, bType, gx, gy });
+        }
+        drawList.push({ sort: lumi.gx + lumi.gy + 0.05, kind: "lumi" });
+        drawList.sort((a, b) => a.sort - b.sort);
+
+        for (const item of drawList) {
+          if (item.kind === "lumi") drawLumi(bob, tGlobal);
+          else {
+            const p = toScreen(item.gx, item.gy, bob);
+            let sc = 1;
+            if (gameEffects.bounceMap[item.key] !== undefined) {
+              const bv = gameEffects.bounceMap[item.key] + 0.07;
+              if (bv >= 1) delete gameEffects.bounceMap[item.key];
+              else {
+                gameEffects.bounceMap[item.key] = bv;
+                sc = 1 + Math.sin(bv * Math.PI * 2.5) * 0.28 * (1 - bv);
+              }
+            }
+            drawStructure(item.bType, p.x, p.y, tGlobal, isNight, sc);
+          }
+        }
+
+        // Ambient weather particles
+        for (const wp of ambient) {
+          if (mood === "rain") {
+            wp.x -= 2.2; wp.y += 6.5;
+            if (wp.y > h) { wp.y = -10; wp.x = Math.random() * (w + 120); }
+            ctx.strokeStyle = "rgba(186,230,253,0.42)"; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(wp.x, wp.y); ctx.lineTo(wp.x + 5, wp.y - 13); ctx.stroke();
+          } else if (mood === "sakura") {
+            wp.x += Math.sin(tGlobal + wp.ph) * 0.9 - 0.5; wp.y += 0.9;
+            if (wp.y > h) { wp.y = -8; wp.x = Math.random() * w; }
+            ctx.fillStyle = "rgba(251,207,232,0.82)";
+            ctx.beginPath(); ctx.ellipse(wp.x, wp.y, wp.s * 1.4, wp.s * 0.8, tGlobal + wp.ph, 0, Math.PI * 2); ctx.fill();
+          } else {
+            wp.x += Math.sin(tGlobal * 0.8 + wp.ph) * 0.45; wp.y -= 0.25;
+            if (wp.y < 0) { wp.y = h + 8; wp.x = Math.random() * w; }
+            ctx.fillStyle = isNight ? "rgba(253,224,71,0.75)" : "rgba(255,250,210,0.55)";
+            ctx.beginPath(); ctx.arc(wp.x, wp.y, wp.s * 0.8, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+
+        // Juice particles & floating text
+        gameEffects.particles = gameEffects.particles.filter(pt => {
+          pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.08; pt.life -= pt.decay;
+          if (pt.life <= 0) return false;
+          ctx.globalAlpha = pt.life; ctx.fillStyle = pt.color;
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = 1;
+          return true;
+        });
+        gameEffects.floats = gameEffects.floats.filter(ft => {
+          ft.y -= 0.85; ft.life -= 0.018;
+          if (ft.life <= 0) return false;
+          ctx.globalAlpha = ft.life; ctx.font = "bold 12px 'JetBrains Mono', monospace";
+          ctx.textAlign = "center"; ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+          ctx.globalAlpha = 1;
+          return true;
+        });
+
+        ctx.restore();
+        if (!document.hidden && alive) rafId = requestAnimationFrame(frame);
+      };
+
+      resize();
+      rafId = requestAnimationFrame(frame);
+      window.addEventListener("resize", resize, { passive: true });
+      const onVis = () => { if (!document.hidden && !rafId && alive) rafId = requestAnimationFrame(frame); };
+      document.addEventListener("visibilitychange", onVis);
+
+      gameStopFn = () => {
+        alive = false;
+        if (rafId) cancelAnimationFrame(rafId);
+        canvas.removeEventListener("pointermove", onMove);
+        canvas.removeEventListener("pointerleave", onLeave);
+        canvas.removeEventListener("click", onClick);
+        window.removeEventListener("resize", resize);
+        document.removeEventListener("visibilitychange", onVis);
+      };
+    }
+
+    function bindGameEvents(panel) {
+      panel.querySelectorAll("[data-game-tool]").forEach(btn => {
+        btn.addEventListener("click", () => { gameTool = btn.dataset.gameTool; renderPanel(false, true); });
+      });
+      panel.querySelectorAll("[data-game-mood]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          getGameState().mood = btn.dataset.gameMood;
+          saveGameState();
+          renderPanel(false, true);
+        });
+      });
+      document.getElementById("gameSfxBtn")?.addEventListener("click", () => {
+        const st = getGameState();
+        st.sfx = !st.sfx;
+        saveGameState();
+        renderPanel(false, true);
+      });
+      document.getElementById("gameCourseSel")?.addEventListener("change", (e) => {
+        gameFocus.course = e.target.value;
+        renderPanel(false, true);
+      });
+      panel.querySelectorAll("[data-game-preset]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          if (gameFocus.running) { clearInterval(gameFocusTimer); gameFocusTimer = null; gameFocus.running = false; }
+          gameFocus.presetMin = Number(btn.dataset.gamePreset) || 25;
+          gameFocus.totalSec = gameFocus.presetMin * 60;
+          gameFocus.remainSec = gameFocus.totalSec;
+          renderPanel(false, true);
+        });
+      });
+      document.getElementById("gameStartBtn")?.addEventListener("click", () => {
+        if (gameFocus.running) {
+          clearInterval(gameFocusTimer); gameFocusTimer = null; gameFocus.running = false;
+        } else {
+          gameFocus.running = true;
+          gameFocusTimer = setInterval(gameTickFocus, 1000);
+        }
+        renderPanel(false, true);
+      });
+      document.getElementById("gameResetBtn")?.addEventListener("click", () => {
+        clearInterval(gameFocusTimer); gameFocusTimer = null; gameFocus.running = false;
+        gameFocus.remainSec = gameFocus.totalSec;
+        renderPanel(false, true);
+      });
+      document.getElementById("gameQuestForm")?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const inp = document.getElementById("gameQuestInput");
+        const text = (inp?.value || "").trim();
+        if (!text) return;
+        const st = getGameState();
+        if (!st.customQuests) st.customQuests = [];
+        st.customQuests.unshift({ text, done: false });
+        saveGameState();
+        renderPanel(false, true);
+      });
+      panel.querySelectorAll("[data-game-cq-done]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const i = Number(btn.dataset.gameCqDone);
+          const st = getGameState();
+          const q = st.customQuests?.[i];
+          if (!q || q.done) return;
+          q.done = true;
+          gameAward(30, 40, "Quest Done! +30★");
+          renderPanel(false, true);
+        });
+      });
+      panel.querySelectorAll("[data-game-cq-del]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const i = Number(btn.dataset.gameCqDel);
+          const st = getGameState();
+          st.customQuests?.splice(i, 1);
+          saveGameState();
+          renderPanel(false, true);
+        });
+      });
+      panel.querySelectorAll("[data-game-aq]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const qid = btn.dataset.gameAq;
+          const st = getGameState();
+          if (!st.completedQuests) st.completedQuests = [];
+          if (st.completedQuests.includes(qid)) return;
+          st.completedQuests.push(qid);
+          gameAward(50, 60, "Task Complete! +50★");
+          renderPanel(false, true);
+        });
+      });
+      initGameCanvas();
+    }
+
     let setupStatusCache = null;
 
     async function loadSetupStatus() {
@@ -3827,6 +4761,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       else if (activeTab === "messages") panel.innerHTML = renderMessages();
       else if (activeTab === "links") panel.innerHTML = renderLinks();
       else if (activeTab === "notebooks") panel.innerHTML = renderNotebooks();
+      else if (activeTab === "game") panel.innerHTML = renderGame();
       else if (activeTab === "sources") panel.innerHTML = renderSources();
 
       if (activeTab === "overview") {
@@ -3836,6 +4771,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       } else {
         if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
         if (hero3dStop) { hero3dStop(); hero3dStop = null; }
+      }
+      if (activeTab === "game") {
+        bindGameEvents(panel);
+      } else if (gameStopFn) {
+        gameStopFn(); gameStopFn = null;
       }
 
       panel.querySelectorAll("[data-jump]").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.jump)));
@@ -4295,6 +5235,7 @@ class PayloadCache:
         "my_notes.md",
         "notebooklm_map.json",
         "wa_listener.log",
+        "game_state.json",
     )
     _WATCH_DIRS = ("digests", "courses")
 
@@ -4602,6 +5543,22 @@ def serve_dashboard(data_dir: pathlib.Path, port: int, open_browser: bool = True
                 nb_path.write_text(json.dumps(nb_map, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
                 payload_cache.invalidate()
                 self._send(200, "application/json; charset=utf-8", b'{"ok":true}')
+                return
+
+            if path == "/api/game":
+                if not isinstance(req_data, dict):
+                    self._send(400, "application/json; charset=utf-8", b'{"error":"game state must be a JSON object"}')
+                    return
+                try:
+                    game_path = data_dir / "game_state.json"
+                    game_path.parent.mkdir(parents=True, exist_ok=True)
+                    tmp_path = game_path.with_suffix(".tmp")
+                    tmp_path.write_text(json.dumps(req_data, indent=2, ensure_ascii=False), encoding="utf-8")
+                    tmp_path.replace(game_path)
+                    payload_cache.invalidate()
+                    self._send(200, "application/json; charset=utf-8", b'{"ok":true}')
+                except Exception as exc:
+                    self._send(500, "application/json; charset=utf-8", json.dumps({"error": str(exc)}).encode("utf-8"))
                 return
 
             if path == "/api/notes":

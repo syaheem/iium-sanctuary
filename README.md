@@ -48,6 +48,11 @@ Inside the dashboard, click **`Setup & Sync`** in the left sidebar:
 - **Day & Night Sanctuary Themes:** Sunlit Marble & Emerald (Day) ↔ Midnight Observatory & Gold (Night), interactive 3D hero crystal, single-row scrolling marquee, optional Focus Audio, and a `Motion: ON / OFF` switch.
 - **Blazing Fast Local Server:** Built-in gzip compression, `ETag` / `304 Not Modified`, and mtime-fingerprinted caching.
 
+- **Cute Illustrated Subject Icons:** Every course automatically gets a friendly 2-tone rounded-squircle SVG icon (microchip, binary tree, rocket, globe, feather quill, lantern, crescent, Quran on Rehal, sprouting leaf, and more) with clear human-readable names.
+- **Sanctuary Isle (Cozy Study RPG & Floating Island Builder):** Built right inside the dashboard! Complete real assignments, add project milestones, and run **Focus Sprints** with **Lumi** (your study spirit) to earn Starlight (`★`) & XP, level up from *Apprentice* to *Grand Scholar*, and build a glowing 6×6 isometric island with swaying blossom trees, warm lanterns, koi ponds, domed libraries, a rotating observatory, and dynamic weather moods (`Golden Hour`, `Starry Night`, `Sakura`, `Cozy Rain`).
+
+![IIUM Sanctuary Isle Study Game](docs/screenshots/game-dark.png)
+
 ![IIUM Sanctuary Final Examination Timeline](docs/screenshots/exams-dark.png)
 
 ---
