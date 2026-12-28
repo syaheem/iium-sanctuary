@@ -1,0 +1,34 @@
+# Local user data & credentials (NEVER commit these!)
+data/
+secrets/
+chrome_profile/
+wa_auth/
+wa_inbox.jsonl
+wa_files_inbox/
+wa_all_groups.json
+wa_listener.log
+dashboard.html
+my_notes.md
+sources.json
+sync_state.json
+imaluum_cache.json
+italeem_cache.json
+notebooklm_map.json
+*.db
+*.db-wal
+*.db-shm
+*.session
+*.session-journal
+*.log
+.env
+.env.*
+
+# Runtime / build artifacts
+.venv/
+venv/
+node_modules/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+Thumbs.db

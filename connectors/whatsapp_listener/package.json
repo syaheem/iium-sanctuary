@@ -1,0 +1,12 @@
+{
+  "name": "iium-tracker-whatsapp-listener",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Passive, strictly read-only Baileys Linked-Device listener appending whitelisted academic WhatsApp group messages to JSONL.",
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.18",
+    "pino": "^9.6.0",
+    "qrcode-terminal": "^0.12.0"
+  }
+}
