@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import datetime as dt
 from typing import Any
 
@@ -199,36 +201,42 @@ def build_demo_payload() -> dict[str, Any]:
             "MATH1302": {"id": "", "title": "MATH 1302 — Discrete Structures", "url": "https://notebooklm.google.com/", "style": "Step-by-step worked proofs"},
         },
         "gameState": {
-            "version": 2,
+            "version": 3,
+            "stars": 420,
             "xp": 340,
-            "stars": 280,
-            "freeSpins": 3,
-            "focusMinutes": 95,
             "streak": 5,
+            "focusMinutes": 95,
             "lastFocusDay": "",
-            "mood": "night",
             "sfx": True,
+            "mood": "dawn",
+            "activeBiome": "bamboo",
+            "unlockedBiomes": ["bamboo", "pond", "celestial"],
+            "eggTokens": 3,
+            "seedTokens": 2,
+            "lastHarvestAt": int(time.time() * 1000) - 2 * 3600 * 1000,
+            "eggs": [
+                {"uid": "demo_egg_1", "cardId": "red_panda", "startedAt": int(time.time() * 1000) - 125 * 1000, "hatchAt": int(time.time() * 1000) - 5 * 1000, "totalSec": 120},
+                {"uid": "demo_egg_2", "cardId": "malayan_tiger", "startedAt": int(time.time() * 1000) - 1320 * 1000, "hatchAt": int(time.time() * 1000) + 2280 * 1000, "totalSec": 3600},
+            ],
+            "seeds": [
+                {"uid": "demo_seed_1", "cardId": "sakura_tree", "startedAt": int(time.time() * 1000) - 95 * 1000, "readyAt": int(time.time() * 1000) - 5 * 1000, "totalSec": 90},
+                {"uid": "demo_seed_2", "cardId": "world_tree", "startedAt": int(time.time() * 1000) - 1600 * 1000, "readyAt": int(time.time() * 1000) + 1100 * 1000, "totalSec": 2700},
+            ],
             "cards": {
-                "red_panda": {"xp": 110, "count": 2},
-                "sakura_tree": {"xp": 140, "count": 2},
-                "barn_owl": {"xp": 60, "count": 1},
-                "malayan_tapir": {"xp": 45, "count": 1},
-                "golden_banyan": {"xp": 95, "count": 1},
-                "world_tree": {"xp": 210, "count": 1},
+                "red_panda": {"level": 4, "xp": 20, "count": 2, "pettedAt": 0},
+                "sakura_tree": {"level": 3, "xp": 40, "count": 2, "pettedAt": 0},
+                "golden_koi": {"level": 3, "xp": 15, "count": 1, "pettedAt": 0},
+                "moon_willow": {"level": 2, "xp": 25, "count": 1, "pettedAt": 0},
+                "celestial_stag": {"level": 5, "xp": 10, "count": 1, "pettedAt": 0},
+                "world_tree": {"level": 4, "xp": 50, "count": 1, "pettedAt": 0},
             },
-            "tiles": {
-                "1,1": "sakura_tree",
-                "3,1": "world_tree",
-                "1,3": "golden_banyan",
-                "2,2": "red_panda",
-                "4,2": "barn_owl",
-                "2,4": "malayan_tapir",
+            "placed": {
+                "bamboo": ["red_panda", "sakura_tree"],
+                "pond": ["golden_koi", "moon_willow"],
+                "celestial": ["celestial_stag", "world_tree"],
             },
             "completedQuests": [],
-            "customQuests": [
-                {"text": "Outline group project demo slides", "done": False},
-                {"text": "Review past-year questions (Set A)", "done": True},
-            ],
+            "customQuests": [{"text": "Review Week 13 lecture summary", "done": False}],
         },
         "sources": {
             "courses": ["CSCI2304", "INFO2101", "MATH1302", "UNGS1301", "LM2020", "CCUB1061"],
