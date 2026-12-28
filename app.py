@@ -1100,6 +1100,20 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       gap: 0.75rem;
       flex-shrink: 0;
     }
+    /* Cute rounded-squircle subject icon medallions */
+    .course-avatar {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 13px;
+      flex-shrink: 0;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 12px -6px rgba(0, 0, 0, 0.35);
+      transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .glow-card:hover .course-avatar {
+      transform: scale(1.08) rotate(-3deg);
+    }
+
     /* Keep reduced-motion graceful without killing visual design */
     @media (prefers-reduced-motion: reduce) {
       #openingCurtain { display: none !important; }
@@ -1395,11 +1409,181 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       return pal[h % pal.length];
     };
 
-    const coursePill = (code) => {
+    // Handcrafted cute 2-tone rounded SVG subject icons (zero external CDN)
+    const SUBJECT_ICONS = {
+      os: (s) => `<svg width="${s}" height="${s}" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="6.5" y="6.5" width="15" height="15" rx="4.5" fill="currentColor" fill-opacity="0.16"/>
+        <path d="M10.5 3.5v3M17.5 3.5v3M10.5 21.5v3M17.5 21.5v3M3.5 10.5h3M3.5 17.5h3M21.5 10.5h3M21.5 17.5h3"/>
+        <circle cx="11.5" cy="13.2" r="1.15" fill="currentColor" stroke="none"/>
+        <circle cx="16.5" cy="13.2" r="1.15" fill="currentColor" stroke="none"/>
+        <path d="M11.6 16.6c1.2 1.2 3.6 1.2 4.8 0"/>
+      </svg>`,
+      dsa: (s) => `<svg width="${s}" height="${s}" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 9.5l-5.5 7M14 9.5l5.5 7"/>
+        <circle cx="14" cy="7" r="3.2" fill="currentColor" fill-opacity="0.22"/>
+        <circle cx="7.5" cy="19.5" r="3.2" fill="currentColor" fill-opacity="0.16"/>
+        <circle cx="20.5" cy="19.5" r="3.2" fill="currentColor" fill-opacity="0.16"/>
+        <circle cx="14" cy="7" r="1" fill="currentColor" stroke="none"/>
+      </svg>`,
+      se: (s) => `<svg width="${s}" height="${s}" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M16.5 4.5c3.5 0 6.5 1 6.5 4.5 0 4.5-4.5 8.5-9.5 10.5l-4.5-4.5c2-5 6-10.5 7.5-10.5z" fill="currentColor" fill-opacity="0.18"/>
+        <circle cx="16.8" cy="10.2" r="1.8" fill="currentColor" fill-opacity="0.35"/>
+        <path d="M9 15l-3.5 1 1 3.5L9 19M13.5 19.5l-1 3.5-3.5-1"/>
+        <path d="M6.5 22c-1.5 1.5-2.5 1.5-2.5 1.5s0-1 1.5-2.5"/>
+      </svg>`,
+      net: (s) => `<svg width="${s}" height="${s}" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="13" cy="15" r="7.5" fill="currentColor" fill-opacity="0.16"/>
+        <ellipse cx="13" cy="15" rx="3.5" ry="7.5"/>
+        <path d="M5.8 15h14.4"/>
+        <path d="M19.5 5.5a5 5 0 0 1 3.8 3.8M18.8 8.3a2.4 2.4 0 0 1 1.8 1.8"/>
+        <circle cx="18.2" cy="10.8" r="1" fill="currentColor" stroke="none"/>
+      </svg>`,
+      db: (s) => `<svg width="${s}" height="${s}" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <ellipse cx="14" cy="7.5" rx="7.5" ry="3.3" fill="currentColor" fill-opacity="0.22"/>
+        <path d="M6.5 7.5v13c0 1.8 3.4 3.3 7.5 3.3s7.5-1.5 7.5-3.3v-13"/>
+        <path d="M6.5 14c0 1.8 3.4 3.3 7.5 3.3s7.5-1.5 7.5-3.3"/>
+        <path d="M21 4.5l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6z" fill="currentColor" stroke="none"/>
+      </svg>`,
+      math: (s) => `<svg width="${s}" height="${s}" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="5" y="5" width="18" height="18" rx="5" fill="currentColor" fill-opacity="0.14"/>
+        <path d="M9.5 11h4M11.5 9v4M15.5 11h3.5M15.5 17.5h3.5M15.5 15h3.5M9.5 16l3.5 3.5M13 16l-3.5 3.5"/>
+      </svg>`,
+      bm: (s) => `<svg width="${s}" height="${s}" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21.5 5.5c-5.5 0-11 4.5-13 12l-2 5 5-2c7.5-2 12-7.5 12-13 0-1.2-.8-2-2-2z" fill="currentColor" fill-opacity="0.18"/>
+        <path d="M8.5 19.5l9.5-9.5M6.5 23h14"/>
+      </svg>`,
+      islamic: (s) => `<svg width="${s}" height="${s}" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M18.8 18.8A7.5 7.5 0 0 1 11.2 6a7.8 7.8 0 1 0 9.6 10.6c-.6 1-1.3 1.7-2 2.2z" fill="currentColor" fill-opacity="0.20"/>
+        <path d="M19.5 6l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill="currentColor" stroke="none"/>
+      </svg>`,
+      quran: (s) => `<svg width="${s}" height="${s}" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4.5 9.5C7 8.5 11.5 8.5 14 11c2.5-2.5 7-2.5 9.5-1.5v9c-2.5-1-7-1-9.5 1.5-2.5-2.5-7-2.5-9.5-1.5v-9z" fill="currentColor" fill-opacity="0.16"/>
+        <path d="M14 11v9M8 23.5l6-3.5 6 3.5"/>
+        <circle cx="14" cy="5.5" r="1.2" fill="currentColor" stroke="none"/>
+      </svg>`,
+      usrah: (s) => `<svg width="${s}" height="${s}" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 4.5h4M14 4.5V7"/>
+        <path d="M9.5 11c0-2.5 2-4 4.5-4s4.5 1.5 4.5 4v6.5c0 2-1.8 3.5-4.5 3.5s-4.5-1.5-4.5-3.5V11z" fill="currentColor" fill-opacity="0.18"/>
+        <path d="M14 11.5c1.1 1.5 1.1 3.2 0 4.2-1.1-1-1.1-2.7 0-4.2z" fill="currentColor" stroke="none"/>
+        <path d="M9.5 22.5h9"/>
+      </svg>`,
+      scsh: (s) => `<svg width="${s}" height="${s}" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 23v-9"/>
+        <path d="M14 14c0-4.5 3.5-7.5 8-7.5 0 4.5-3 7.5-8 7.5z" fill="currentColor" fill-opacity="0.22"/>
+        <path d="M14 16.5c0-3.5-2.8-6-6.5-6 0 3.5 2.5 6 6.5 6z" fill="currentColor" fill-opacity="0.16"/>
+        <path d="M9.5 23h9"/>
+      </svg>`,
+      biz: (s) => `<svg width="${s}" height="${s}" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4.5" y="15" width="4" height="7" rx="1.5" fill="currentColor" fill-opacity="0.16"/>
+        <rect x="11.5" y="11" width="4" height="11" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+        <rect x="18.5" y="7" width="4" height="15" rx="1.5" fill="currentColor" fill-opacity="0.30"/>
+        <path d="M5 10l6-3.5 4.5 2 7-4"/>
+      </svg>`,
+      law: (s) => `<svg width="${s}" height="${s}" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 5v18M8.5 23h11M6.5 9h15"/>
+        <path d="M6.5 9l-2.5 6a3 3 0 0 0 5 0L6.5 9zM21.5 9l-2.5 6a3 3 0 0 0 5 0l-2.5-6z" fill="currentColor" fill-opacity="0.18"/>
+      </svg>`,
+      eng: (s) => `<svg width="${s}" height="${s}" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="14" cy="14" r="7.2" fill="currentColor" fill-opacity="0.16"/>
+        <circle cx="14" cy="14" r="3"/>
+        <path d="M14 4v2.8M14 21.2V24M4 14h2.8M21.2 14H24M6.9 6.9l2 2M19.1 19.1l2 2M21.1 6.9l-2 2M8.9 19.1l-2 2"/>
+      </svg>`,
+      book: (s) => `<svg width="${s}" height="${s}" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 6.5A2.5 2.5 0 0 1 8.5 4H21v18H8.5A2.5 2.5 0 0 0 6 24V6.5z" fill="currentColor" fill-opacity="0.18"/>
+        <path d="M6 21.5A2.5 2.5 0 0 1 8.5 19H21"/>
+        <path d="M14 4v6l2-1.5L18 10V4" fill="currentColor" fill-opacity="0.28"/>
+      </svg>`,
+    };
+
+    function resolveCourseFullName(code) {
+      const k = String(code || "").replace(/\s+/g, "").toUpperCase();
+      if (!k || k === "GENERAL" || k === "ALL") return "";
+      const norm = (s) => String(s || "").replace(/\s+/g, "").toUpperCase();
+      const ex = (DATA.exams || []).find(e => norm(e.code) === k && e.name);
+      if (ex?.name) return ex.name.trim();
+      const cam = (DATA.cam || []).find(c => norm(c.code) === k && c.isTotal && c.item);
+      if (cam?.item) return cam.item.trim();
+      const nb = (DATA.notebooks || {})[k];
+      if (nb?.title) return String(nb.title).replace(/^.*?[—–-]\s*/, "").replace(/\s*\(.*?\)\s*$/, "").trim();
+      const itc = (DATA.overview?.italeemCourses || []).find(c => norm(c).includes(k));
+      if (itc) return String(itc).replace(/^[A-Z]{4}\s?\d{4}\s*[-–—:]?\s*/i, "").trim();
+      return "";
+    }
+
+    function shortenSubjectName(full, code) {
+      const s = String(full || "").trim();
+      if (!s) {
+        const k = String(code || "").replace(/\s+/g, "").toUpperCase();
+        if (k.startsWith("TQTD")) return "Tilawah Al-Quran";
+        if (k.startsWith("UNGS")) return "Islamic Worldview";
+        if (k.startsWith("LMBD") || k.startsWith("LM")) return "Bahasa Melayu";
+        if (k.startsWith("CCUB")) return "Usrah";
+        return "";
+      }
+      const l = s.toLowerCase();
+      if (l.includes("operating system")) return "Operating Systems";
+      if (l.includes("data structure")) return "Data Structures";
+      if (l.includes("software eng")) return "Software Eng.";
+      if (l.includes("enterprise network") || l.includes("computer network")) return "Networks";
+      if (l.includes("database")) return "Databases";
+      if (l.includes("bahasa melayu")) return "Bahasa Melayu";
+      if (l.includes("philosophy") || l.includes("islamic worldview")) return "Islamic Worldview";
+      if (l.includes("tilawah") || l.includes("quran")) return "Tilawah Al-Quran";
+      if (l.includes("usrah")) return "Usrah";
+      if (l.includes("sustainab") || l.includes("sejahtera")) return "Sustainability";
+      if (l.includes("discrete") || l.includes("linear algebra") || l.includes("calculus")) return "Mathematics";
+      return s.length > 20 ? s.slice(0, 18).trim() + "…" : s;
+    }
+
+    function courseMeta(code) {
+      const k = String(code || "").replace(/\s+/g, "").toUpperCase();
+      const fullName = resolveCourseFullName(k);
+      const shortName = shortenSubjectName(fullName, k);
+      const hay = `${k} ${fullName}`.toLowerCase();
+      let iconKey = "book";
+      if (/operating\s*system/.test(hay)) iconKey = "os";
+      else if (/data\s*structure|algorithm/.test(hay)) iconKey = "dsa";
+      else if (/software\s*eng|programming|object.oriented/.test(hay)) iconKey = "se";
+      else if (/network|security|telecom/.test(hay)) iconKey = "net";
+      else if (/database|sql|information\s*system/.test(hay)) iconKey = "db";
+      else if (/math|discrete|algebra|calculus|statistic/.test(hay)) iconKey = "math";
+      else if (/bahasa\s*melayu|melayu|\blmbd|^lm\d/.test(hay)) iconKey = "bm";
+      else if (/tilawah|quran|\btqtd/.test(hay)) iconKey = "quran";
+      else if (/usrah|\bccub/.test(hay)) iconKey = "usrah";
+      else if (/philosophy|islamic|worldview|ethics|\bungs/.test(hay)) iconKey = "islamic";
+      else if (/sustainab|sejahtera|community/.test(hay)) iconKey = "scsh";
+      else if (/econ|finance|account|business|manage/.test(hay)) iconKey = "biz";
+      else if (/law|shariah|fiqh|legal/.test(hay)) iconKey = "law";
+      else if (/engineer|mechatron|electric|mechanic|robot/.test(hay)) iconKey = "eng";
+      const iconFn = SUBJECT_ICONS[iconKey] || SUBJECT_ICONS.book;
+      return { iconKey, shortName, fullName: fullName || shortName || k, svg: (sz = 16) => iconFn(sz) };
+    }
+
+    const courseAvatar = (code, size = 40) => {
       const col = courseColor(code);
-      return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-mono font-semibold rounded-full border shrink-0" style="color:${col};border-color:${col}44;background:${col}16;">
-        <span class="w-1.5 h-1.5 rounded-full" style="background:${col};"></span>${esc(code)}
+      const m = courseMeta(code);
+      const iconSz = Math.round(size * 0.58);
+      return `<div class="course-avatar" title="${esc(m.fullName)}" style="width:${size}px;height:${size}px;color:${col};background:radial-gradient(circle at 28% 24%, ${col}33, ${col}12);border:1.5px solid ${col}55;">${m.svg(iconSz)}</div>`;
+    };
+
+    const coursePill = (code, showLabel = true) => {
+      const col = courseColor(code);
+      const m = courseMeta(code);
+      const labelHtml = (showLabel && m.shortName)
+        ? `<span class="opacity-40">&middot;</span><span class="font-sans font-medium tracking-normal">${esc(m.shortName)}</span>`
+        : "";
+      return `<span title="${esc(m.fullName)}" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-mono font-semibold rounded-full border shrink-0 max-w-full" style="color:${col};border-color:${col}48;background:${col}18;">
+        <span class="inline-flex shrink-0">${m.svg(14)}</span>
+        <span class="whitespace-nowrap">${esc(code)}</span>
+        ${labelHtml}
       </span>`;
+    };
+
+    const courseFilterLabel = (code) => {
+      if (code === "all") return "All Courses";
+      const col = courseColor(code);
+      const m = courseMeta(code);
+      return `<span class="inline-flex items-center gap-1.5"><span style="color:${col};" class="inline-flex">${m.svg(13)}</span><span>${esc(m.shortName || code)}</span></span>`;
     };
 
     const extBadge = (filename) => {
@@ -1939,18 +2123,22 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
               const pCount = (DATA.assignments || []).filter(a => a.course.replace(/\s+/g, "").toUpperCase() === code && !a.submitted).length;
               const hasNb = Boolean((DATA.notebooks || {})[code]);
               const ex = (DATA.exams || []).find(e => e.code.replace(/\s+/g, "").toUpperCase() === code);
+              const meta = courseMeta(code);
               return `
                 <div class="glow-card rounded-2xl p-4 flex flex-col justify-between gap-3">
-                  <div class="space-y-2">
-                    <div class="flex items-center justify-between gap-2">
-                      ${coursePill(code)}
-                      ${hasNb ? `<span class="gold-badge text-[10px] font-mono px-2 py-0.5 rounded-full">NotebookLM</span>` : ""}
-                    </div>
-                    <div class="text-xs font-medium text-[var(--foreground)] truncate">${esc(ex?.name || code)}</div>
-                    <div class="flex flex-wrap gap-3 text-[11px] font-mono text-[var(--muted-foreground)]">
-                      <span>${fCount} files</span>
-                      <span>${pCount} pending</span>
-                      ${ex && ex.type === "scheduled" ? `<span>Exam ${esc(ex.date)}</span>` : ""}
+                  <div class="flex items-start gap-3">
+                    ${courseAvatar(code, 44)}
+                    <div class="min-w-0 flex-1 space-y-1">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-[10px] font-mono font-semibold uppercase tracking-wider" style="color:${courseColor(code)};">${esc(code)}</span>
+                        ${hasNb ? `<span class="gold-badge text-[9px] font-mono px-2 py-0.5 rounded-full">NotebookLM</span>` : ""}
+                      </div>
+                      <div class="font-display text-sm font-semibold text-[var(--foreground)] leading-snug line-clamp-2">${esc(meta.fullName)}</div>
+                      <div class="flex flex-wrap gap-2.5 text-[11px] font-mono text-[var(--muted-foreground)] pt-0.5">
+                        <span>${fCount} files</span>
+                        <span>${pCount} pending</span>
+                        ${ex && ex.type === "scheduled" ? `<span>Exam ${esc(ex.date)}</span>` : ""}
+                      </div>
                     </div>
                   </div>
                   <div class="flex gap-2">
@@ -2006,25 +2194,28 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
                     <!-- Perforated Boarding-Pass Exam Ticket -->
                     <article class="glow-card tilt-card rounded-2xl flex flex-col sm:flex-row items-stretch">
-                      <div class="flex-1 p-5 space-y-3" style="border-left:4px solid ${col};">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                          <div class="flex flex-wrap items-center gap-2">
-                            ${coursePill(e.code)}
-                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold border ${urgency}">${esc(daysText)}</span>
+                      <div class="flex-1 p-5 flex items-start gap-4" style="border-left:4px solid ${col};">
+                        ${courseAvatar(e.code, 44)}
+                        <div class="flex-1 min-w-0 space-y-2.5">
+                          <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
+                              ${coursePill(e.code, false)}
+                              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold border ${urgency}">${esc(daysText)}</span>
+                            </div>
+                            <span class="text-[11px] font-mono text-[var(--muted-foreground)]">Section ${esc(e.section || "—")}</span>
                           </div>
-                          <span class="text-[11px] font-mono text-[var(--muted-foreground)]">Section ${esc(e.section || "—")}</span>
-                        </div>
-                        <div>
-                          <h3 class="font-display text-lg font-semibold leading-snug">${esc(e.name)}</h3>
-                          <div class="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[var(--muted-foreground)]">
-                            <span class="inline-flex items-center gap-1.5 font-mono">
-                              <svg class="w-3.5 h-3.5 text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-                              ${esc(e.date)} &middot; ${esc(e.time)}
-                            </span>
-                            <span class="inline-flex items-center gap-1.5">
-                              <svg class="w-3.5 h-3.5 text-[var(--primary)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-                              ${esc(e.venue)}
-                            </span>
+                          <div>
+                            <h3 class="font-display text-lg font-semibold leading-snug">${esc(e.name)}</h3>
+                            <div class="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[var(--muted-foreground)]">
+                              <span class="inline-flex items-center gap-1.5 font-mono">
+                                <svg class="w-3.5 h-3.5 text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                                ${esc(e.date)} &middot; ${esc(e.time)}
+                              </span>
+                              <span class="inline-flex items-center gap-1.5">
+                                <svg class="w-3.5 h-3.5 text-[var(--primary)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                                ${esc(e.venue)}
+                              </span>
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -2051,13 +2242,16 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
               </div>
               <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                 ${others.map(e => `
-                  <div class="surface-card rounded-2xl p-4 space-y-2">
-                    <div class="flex items-center justify-between gap-2">
-                      ${coursePill(e.code)}
-                      <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--muted-foreground)]">${esc(e.type === "no_final" ? "No Final" : "Refer Lecturer")}</span>
+                  <div class="surface-card rounded-2xl p-4 flex items-start gap-3">
+                    ${courseAvatar(e.code, 38)}
+                    <div class="min-w-0 flex-1 space-y-1">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-[10px] font-mono font-semibold" style="color:${courseColor(e.code)};">${esc(e.code)}</span>
+                        <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--muted-foreground)]">${esc(e.type === "no_final" ? "No Final" : "Refer Lecturer")}</span>
+                      </div>
+                      <div class="text-xs font-semibold leading-snug">${esc(e.name)}</div>
+                      <div class="text-[11px] font-mono text-[var(--muted-foreground)]">${esc(e.date)}${e.venue && e.venue !== "—" ? " · " + esc(e.venue) : ""}</div>
                     </div>
-                    <div class="text-xs font-semibold leading-snug">${esc(e.name)}</div>
-                    <div class="text-[11px] font-mono text-[var(--muted-foreground)]">${esc(e.date)}${e.venue && e.venue !== "—" ? " · " + esc(e.venue) : ""}</div>
                   </div>
                 `).join("")}
               </div>
@@ -2144,10 +2338,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                   return `
                     <div class="glow-card rounded-2xl p-5 space-y-3">
                       <div class="flex items-start justify-between gap-3">
-                        <div class="space-y-1.5 min-w-0">
-                          ${coursePill(grp.code)}
-                          <h4 class="font-display text-sm font-semibold leading-snug">${esc(grp.title)}</h4>
-                          <div class="text-[11px] font-mono text-[var(--muted-foreground)]">Sec ${esc(grp.section || "—")} &middot; ${esc(grp.credit || "—")}</div>
+                        <div class="flex items-start gap-3 min-w-0">
+                          ${courseAvatar(grp.code, 40)}
+                          <div class="space-y-1 min-w-0">
+                            <span class="text-[10px] font-mono font-semibold" style="color:${col};">${esc(grp.code)}</span>
+                            <h4 class="font-display text-sm font-semibold leading-snug">${esc(grp.title)}</h4>
+                            <div class="text-[11px] font-mono text-[var(--muted-foreground)]">Sec ${esc(grp.section || "—")} &middot; ${esc(grp.credit || "—")}</div>
+                          </div>
                         </div>
                         ${pct !== null ? svgRing(pct, 58, col, grp.actual) : `<div class="px-2.5 py-1 rounded-xl bg-[var(--secondary)] text-[11px] font-mono text-[var(--muted-foreground)]">${esc(grp.actual)}</div>`}
                       </div>
@@ -2195,9 +2392,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
               return `
                 <div class="surface-card cv-auto rounded-2xl overflow-hidden reveal">
                   <div class="px-5 py-3 border-b border-[var(--border)] flex items-center justify-between gap-2" style="border-left:4px solid ${col};">
-                    <div class="flex items-center gap-2.5">
-                      ${coursePill(code)}
-                      <span class="text-xs font-mono text-[var(--muted-foreground)]">${items.length} item(s)</span>
+                    <div class="flex items-center gap-3">
+                      ${courseAvatar(code, 36)}
+                      <div>
+                        <div class="font-display text-sm font-semibold leading-tight">${esc(courseMeta(code).fullName)}</div>
+                        <div class="text-[10px] font-mono text-[var(--muted-foreground)]">${esc(code)} &middot; ${items.length} item(s)</div>
+                      </div>
                     </div>
                   </div>
                   <div class="divide-y divide-[var(--card-border)]">
@@ -2310,7 +2510,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                   assignmentCourseFilter === c
                     ? "gold-badge font-semibold"
                     : "bg-[var(--card-solid)] text-[var(--muted-foreground)] border-[var(--border)] hover:text-[var(--foreground)]"
-                }">${c === "all" ? "All Courses" : esc(c)}</button>
+                }">${courseFilterLabel(c)}</button>
               `).join("")}
             </div>
           </div>
@@ -2372,7 +2572,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                   announcementCourseFilter === c
                     ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] shadow-sm"
                     : "bg-[var(--card-solid)] text-[var(--muted-foreground)] border-[var(--border)] hover:text-[var(--foreground)]"
-                }">${c === "all" ? "All Courses" : esc(c)}</button>
+                }">${courseFilterLabel(c)}</button>
               `).join("")}
             </div>
           </div>
@@ -2504,9 +2704,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             return `
               <section class="surface-card cv-auto rounded-3xl overflow-hidden reveal">
                 <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3" style="border-left:4px solid ${col};">
-                  <div class="flex items-center gap-3">
-                    ${coursePill(code)}
-                    <span class="text-xs font-mono text-[var(--muted-foreground)]">${cCount} file(s) &middot; ${fmtBytes(cBytes)}</span>
+                  <div class="flex items-center gap-3.5">
+                    ${courseAvatar(code, 42)}
+                    <div>
+                      <div class="font-display text-base font-semibold leading-tight">${esc(courseMeta(code).fullName)}</div>
+                      <div class="text-[11px] font-mono text-[var(--muted-foreground)] mt-0.5">${esc(code)} &middot; ${cCount} file(s) &middot; ${fmtBytes(cBytes)}</div>
+                    </div>
                   </div>
                 </div>
                 ${sectionsHtml}
@@ -2544,7 +2747,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                   fileCourseFilter === c
                     ? "gold-badge font-semibold"
                     : "bg-[var(--card-solid)] text-[var(--muted-foreground)] border-[var(--border)] hover:text-[var(--foreground)]"
-                }">${c === "all" ? "All Courses" : esc(c)}</button>
+                }">${courseFilterLabel(c)}</button>
               `).join("")}
             </div>
           </section>
@@ -2700,7 +2903,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                   linkCourseFilter === c
                     ? "gold-badge font-semibold"
                     : "bg-[var(--card-solid)] text-[var(--muted-foreground)] border-[var(--border)] hover:text-[var(--foreground)]"
-                }">${c === "all" ? "All Courses" : esc(c)}</button>
+                }">${courseFilterLabel(c)}</button>
               `).join("")}
             </div>
           </section>
@@ -2832,13 +3035,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 const col = courseColor(code);
                 return `
                   <div class="glow-card rounded-2xl p-4 space-y-2.5 ${active ? "tilt-card ring-2 ring-[var(--primary)]/50" : ""}" style="${active ? `border-left:4px solid ${col};` : ""}">
-                    <div class="flex items-center justify-between gap-2">
-                      ${coursePill(code)}
-                      
-                    </div>
-                    <div>
-                      <h3 class="font-display text-sm font-semibold leading-snug">${esc(info.title || code)}</h3>
-                      <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5">${esc(info.style || "")}</p>
+                    <div class="flex items-start gap-3">
+                      ${courseAvatar(code, 38)}
+                      <div class="min-w-0 flex-1 space-y-0.5">
+                        <span class="text-[10px] font-mono font-semibold" style="color:${col};">${esc(code)}</span>
+                        <h3 class="font-display text-sm font-semibold leading-snug">${esc(info.title || code)}</h3>
+                        <p class="text-[11px] text-[var(--muted-foreground)]">${esc(info.style || "")}</p>
+                      </div>
                     </div>
                     <div class="flex gap-2">
                       <button type="button" data-nlm-pick="${esc(code)}" class="flex-1 px-3 py-1.5 text-xs font-semibold rounded-xl cursor-pointer transition border ${
