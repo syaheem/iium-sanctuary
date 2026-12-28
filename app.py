@@ -1115,6 +1115,76 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       transform: scale(1.08) rotate(-3deg);
     }
 
+
+    /* Sanctuary Isle v2 — Monster-Legends-Style Holographic Collectible Cards */
+    .ml-card {
+      position: relative;
+      border-radius: 18px;
+      overflow: hidden;
+      background: linear-gradient(160deg, rgba(16, 29, 25, 0.96), rgba(8, 16, 14, 0.98));
+      border: 2px solid var(--border);
+      transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease;
+    }
+    html:not(.dark) .ml-card {
+      background: linear-gradient(160deg, #FFFFFF, #F5EFE3);
+    }
+    .ml-card:hover {
+      transform: translateY(-4px) scale(1.015);
+    }
+    .ml-card.rarity-common    { border-color: rgba(52, 211, 153, 0.55); box-shadow: 0 8px 24px -12px rgba(16, 185, 129, 0.45); }
+    .ml-card.rarity-rare      { border-color: rgba(56, 189, 248, 0.72); box-shadow: 0 10px 28px -12px rgba(14, 165, 233, 0.55); }
+    .ml-card.rarity-epic      { border-color: rgba(192, 132, 252, 0.80); box-shadow: 0 12px 32px -12px rgba(168, 85, 247, 0.62); }
+    .ml-card.rarity-legendary {
+      border-color: rgba(251, 191, 36, 0.95);
+      box-shadow: 0 0 0 1px rgba(253, 224, 71, 0.35), 0 14px 36px -10px rgba(245, 158, 11, 0.65);
+    }
+    .ml-holo {
+      position: relative;
+      overflow: hidden;
+    }
+    .ml-holo::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      background: linear-gradient(125deg, transparent 22%, rgba(255,255,255,0.28) 42%, rgba(251,191,36,0.24) 50%, rgba(56,189,248,0.22) 58%, transparent 78%);
+      background-size: 220% 220%;
+      background-position: 100% 100%;
+      transition: opacity 260ms ease, background-position 580ms ease;
+    }
+    .ml-card:hover .ml-holo::after {
+      opacity: 1;
+      background-position: 0% 0%;
+    }
+    .ml-card.rarity-legendary .ml-holo::after {
+      opacity: 0.48;
+      animation: holoSweep 4.5s ease-in-out infinite;
+    }
+    @keyframes holoSweep {
+      0%, 100% { background-position: 100% 100%; }
+      50% { background-position: 0% 0%; }
+    }
+    .ml-art-locked {
+      filter: brightness(0.18) saturate(0.25) blur(2px);
+    }
+    @keyframes cardRevealPop {
+      0% { transform: scale(0.55) rotateY(70deg); opacity: 0; }
+      65% { transform: scale(1.05) rotateY(-6deg); opacity: 1; }
+      100% { transform: scale(1) rotateY(0); opacity: 1; }
+    }
+    .card-reveal-pop {
+      animation: cardRevealPop 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .rarity-pill-common    { background: rgba(16,185,129,0.18); color: #34D399; border: 1px solid rgba(52,211,153,0.45); }
+    .rarity-pill-rare      { background: rgba(14,165,233,0.18); color: #38BDF8; border: 1px solid rgba(56,189,248,0.50); }
+    .rarity-pill-epic      { background: rgba(168,85,247,0.20); color: #C084FC; border: 1px solid rgba(192,132,252,0.55); }
+    .rarity-pill-legendary { background: linear-gradient(135deg, rgba(251,191,36,0.28), rgba(245,158,11,0.18)); color: #FBBF24; border: 1px solid rgba(251,191,36,0.75); }
+    html:not(.dark) .rarity-pill-common { color: #047857; }
+    html:not(.dark) .rarity-pill-rare   { color: #0369A1; }
+    html:not(.dark) .rarity-pill-epic   { color: #7E22CE; }
+    html:not(.dark) .rarity-pill-legendary { color: #B45309; }
+
     /* Keep reduced-motion graceful without killing visual design */
     @media (prefers-reduced-motion: reduce) {
       #openingCurtain { display: none !important; }
@@ -3133,23 +3203,39 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
 
     // =========================================================================
-    // Sanctuary Isle — Cozy Isometric Floating Island Builder & Study RPG
+    // Sanctuary Isle v2 — Wildlife & Tree Life Sim, Spin Wheel & Card Deck
     // =========================================================================
     const GAME_GRID = 6;
-    const GAME_STORAGE_KEY = "iium-sanctuary-isle-v1";
+    const GAME_STORAGE_KEY = "iium-sanctuary-isle-v2";
+    const GAME_SPIN_COST = 45;
+    const GAME_FEED_COST = 15;
     const GAME_RANKS = [
       "Apprentice", "Scribe", "Seeker", "Artisan", "Keeper",
       "Luminary", "Architect", "Sage", "Visionary", "Grand Scholar",
     ];
-    const GAME_BUILDINGS = [
-      { id: "tree",        name: "Blossom Tree",   cost: 20,  unlockLv: 1, tag: "Sakura" },
-      { id: "lantern",     name: "Golden Lantern", cost: 35,  unlockLv: 1, tag: "Glow" },
-      { id: "pond",        name: "Koi Pond",       cost: 50,  unlockLv: 1, tag: "Water" },
-      { id: "gazebo",      name: "Pavilion",       cost: 75,  unlockLv: 2, tag: "Study" },
-      { id: "library",     name: "Wisdom Library", cost: 120, unlockLv: 3, tag: "Dome" },
-      { id: "observatory", name: "Observatory",    cost: 180, unlockLv: 4, tag: "Stars" },
-      { id: "shrine",      name: "Star Crystal",   cost: 250, unlockLv: 5, tag: "Aurora" },
+    const RARITY_META = {
+      common:    { label: "Common",    color: "#34D399", weight: 45, wheelColor: "#10B981" },
+      rare:      { label: "Rare",      color: "#38BDF8", weight: 30, wheelColor: "#0EA5E9" },
+      epic:      { label: "Epic",      color: "#C084FC", weight: 18, wheelColor: "#9333EA" },
+      legendary: { label: "Legendary", color: "#FBBF24", weight: 7,  wheelColor: "#D97706" },
+    };
+    const GAME_CATALOG = [
+      // 8 Real Collectible Animals
+      { id: "red_panda",      kind: "animal", name: "Red Panda",      rarity: "common",    habitat: "Bamboo",     bonus: "+4% ★ Focus",   stages: ["Cub", "Forager", "Forest Guardian"] },
+      { id: "fennec_fox",     kind: "animal", name: "Fennec Fox",     rarity: "common",    habitat: "Sunlit",     bonus: "+3 XP Tasks",   stages: ["Kit", "Scout", "Amber Sovereign"] },
+      { id: "barn_owl",       kind: "animal", name: "Barn Owl",       rarity: "rare",      habitat: "Starlight",  bonus: "+6% ★ Focus",   stages: ["Owlet", "Scholar", "Astral Sage"] },
+      { id: "golden_koi",     kind: "animal", name: "Golden Koi",     rarity: "rare",      habitat: "Lotus Pond", bonus: "+6 XP Quests",  stages: ["Fry", "Ripple Dancer", "River Dragon"] },
+      { id: "snow_leopard",   kind: "animal", name: "Snow Leopard",   rarity: "epic",      habitat: "Alpine",     bonus: "+10% ★ Focus",  stages: ["Cub", "Frost Prowler", "Peak Monarch"] },
+      { id: "malayan_tapir",  kind: "animal", name: "Malayan Tapir",  rarity: "epic",      habitat: "Rainforest", bonus: "+10 XP Quests", stages: ["Calf", "Moss Walker", "Jungle Keeper"] },
+      { id: "malayan_tiger",  kind: "animal", name: "Malayan Tiger",  rarity: "legendary", habitat: "Royal Grove",bonus: "+15% ★ Focus",  stages: ["Prince", "Ember Strider", "Sanctuary King"] },
+      { id: "celestial_stag", kind: "animal", name: "Celestial Stag", rarity: "legendary", habitat: "Moon Glade", bonus: "+18 XP Quests", stages: ["Fawn", "Antler Bloom", "Star Sovereign"] },
+      // 4 Special Collectible & Levelable Trees
+      { id: "sakura_tree",    kind: "tree",   name: "Sakura Tree",    rarity: "common",    habitat: "Blossom",    bonus: "+3% ★ Petting", stages: ["Sapling", "Blossom", "Grand Sakura"] },
+      { id: "golden_banyan",  kind: "tree",   name: "Golden Banyan",  rarity: "rare",      habitat: "Lantern",    bonus: "+6% ★ Focus",   stages: ["Seedling", "Lantern Shade", "Sacred Banyan"] },
+      { id: "moon_willow",    kind: "tree",   name: "Moon Willow",    rarity: "epic",      habitat: "Starlight",  bonus: "+12 XP Focus",  stages: ["Sprout", "Silver Veil", "Luminous Willow"] },
+      { id: "world_tree",     kind: "tree",   name: "World Tree",     rarity: "legendary", habitat: "Aurora",     bonus: "+20% All ★/XP", stages: ["Myth Seed", "Crown Spire", "Tree of Wisdom"] },
     ];
+    const GAME_BY_ID = Object.fromEntries(GAME_CATALOG.map(c => [c.id, c]));
     const GAME_MOODS = [
       { id: "auto",   label: "Auto" },
       { id: "sunset", label: "Golden Hour" },
@@ -3158,47 +3244,93 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       { id: "rain",   label: "Cozy Rain" },
     ];
 
+    // Preload real artwork WebPs into cache
+    const gameImgCache = {};
+    function ensureGameImages() {
+      GAME_CATALOG.forEach(c => {
+        if (gameImgCache[c.id]) return;
+        const img = new Image();
+        img.src = `/game-assets/${c.id}.webp`;
+        gameImgCache[c.id] = img;
+      });
+    }
+
     let gameState = null;
-    let gameTool = "tree"; // building id or "remove"
+    let gameTool = "red_panda"; // card id, "pet", or "remove"
+    let gameDeckFilter = "all"; // all | animal | tree | owned
     let gameStopFn = null;
-    let gameEffects = { particles: [], floats: [], shake: 0, bounceMap: {}, lumiJump: 0 };
+    let gameEffects = { particles: [], floats: [], shake: 0, bounceMap: {}, lumiJump: 0, lastCenterX: 320, lastCenterY: 220 };
     let gameFocusTimer = null;
     let gameFocus = { running: false, totalSec: 25 * 60, remainSec: 25 * 60, course: "", presetMin: 25 };
     let gameSfxCtx = null;
+    let gameSpinning = false;
+    let gameWheelAngle = 0;
+    let gameRevealCard = null; // { card, isDup, xpGain, starBonus }
+    let gamePetCooldown = {};
 
-    function gameXpForLevel(lv) {
-      return 80 + (lv - 1) * 55;
+    function gameXpForLevel(lv) { return 80 + (lv - 1) * 55; }
+    function cardXpForLevel(lv) { return 30 + (lv - 1) * 20; }
+    function cardStageInfo(card, lv) {
+      const idx = lv >= 7 ? 2 : lv >= 4 ? 1 : 0;
+      const roman = idx === 2 ? "III" : idx === 1 ? "II" : "I";
+      return { idx, roman, title: card.stages[idx] };
     }
-
     function gameLevelInfo(xp) {
-      let lv = 1;
-      let left = Math.max(0, Number(xp) || 0);
-      while (lv < 20 && left >= gameXpForLevel(lv)) {
-        left -= gameXpForLevel(lv);
-        lv++;
-      }
+      let lv = 1, left = Math.max(0, Number(xp) || 0);
+      while (lv < 20 && left >= gameXpForLevel(lv)) { left -= gameXpForLevel(lv); lv++; }
       const need = gameXpForLevel(lv);
       const rank = GAME_RANKS[Math.min(GAME_RANKS.length - 1, lv - 1)];
       return { lv, rank, cur: left, need, pct: Math.min(100, (left / Math.max(1, need)) * 100) };
     }
+    function cardLevelInfo(cardXp) {
+      let lv = 1, left = Math.max(0, Number(cardXp) || 0);
+      while (lv < 10 && left >= cardXpForLevel(lv)) { left -= cardXpForLevel(lv); lv++; }
+      const need = cardXpForLevel(lv);
+      return { lv, cur: left, need, pct: lv >= 10 ? 100 : Math.min(100, (left / Math.max(1, need)) * 100) };
+    }
+
+    function migrateV1State(st) {
+      const mapLegacy = { tree: "sakura_tree", pond: "golden_koi", lantern: "golden_banyan", gazebo: "golden_banyan", library: "world_tree", observatory: "moon_willow", shrine: "world_tree" };
+      const out = { ...st };
+      out.cards = out.cards && typeof out.cards === "object" ? { ...out.cards } : {};
+      if (!Object.keys(out.cards).length) {
+        out.cards.red_panda = { xp: 20, count: 1 };
+        out.cards.sakura_tree = { xp: 15, count: 1 };
+      }
+      if (typeof out.freeSpins !== "number") out.freeSpins = 3;
+      const newTiles = {};
+      for (const [k, v] of Object.entries(out.tiles || {})) {
+        const mapped = GAME_BY_ID[v] ? v : (mapLegacy[v] || "sakura_tree");
+        newTiles[k] = mapped;
+        if (!out.cards[mapped]) out.cards[mapped] = { xp: 0, count: 1 };
+      }
+      out.tiles = newTiles;
+      return out;
+    }
 
     function defaultGameState() {
       const submittedReal = (DATA.assignments || []).filter(a => a.submitted).length;
-      const bonusStars = Math.min(180, submittedReal * 12);
+      const bonusStars = Math.min(200, submittedReal * 12);
       const bonusXp = Math.min(220, submittedReal * 15);
       return {
-        xp: 40 + bonusXp,
-        stars: 140 + bonusStars,
+        version: 2,
+        xp: 50 + bonusXp,
+        stars: 160 + bonusStars,
+        freeSpins: 3,
         focusMinutes: 0,
         streak: 1,
         lastFocusDay: "",
         mood: "auto",
         sfx: true,
+        cards: {
+          red_panda: { xp: 20, count: 1 },
+          sakura_tree: { xp: 35, count: 1 },
+          barn_owl: { xp: 0, count: 1 },
+        },
         tiles: {
-          "1,1": "tree",
-          "2,2": "pond",
-          "1,3": "lantern",
-          "4,1": "tree",
+          "1,2": "sakura_tree",
+          "2,2": "red_panda",
+          "3,1": "barn_owl",
         },
         completedQuests: [],
         customQuests: [],
@@ -3209,16 +3341,16 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     function getGameState() {
       if (gameState) return gameState;
       const srv = DATA.gameState;
-      if (srv && typeof srv === "object" && srv.tiles) {
-        gameState = { ...defaultGameState(), ...srv, tiles: { ...srv.tiles } };
+      if (srv && typeof srv === "object" && (srv.tiles || srv.cards)) {
+        gameState = migrateV1State({ ...defaultGameState(), ...srv });
         return gameState;
       }
       try {
         const raw = localStorage.getItem(GAME_STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed && parsed.tiles) {
-            gameState = { ...defaultGameState(), ...parsed, tiles: { ...parsed.tiles } };
+          if (parsed && (parsed.tiles || parsed.cards)) {
+            gameState = migrateV1State({ ...defaultGameState(), ...parsed });
             return gameState;
           }
         }
@@ -3230,6 +3362,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     let _gameSaveTimer = null;
     function saveGameState() {
       const st = getGameState();
+      st.version = 2;
       try { localStorage.setItem(GAME_STORAGE_KEY, JSON.stringify(st)); } catch {}
       DATA.gameState = st;
       if (window.location.protocol === "file:") return;
@@ -3242,7 +3375,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             body: JSON.stringify(st),
           });
         } catch {}
-      }, 280);
+      }, 260);
     }
 
     function playChime(kind = "place") {
@@ -3253,7 +3386,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         if (!AC) return;
         if (!gameSfxCtx) gameSfxCtx = new AC();
         if (gameSfxCtx.state === "suspended") gameSfxCtx.resume();
-        const notes = kind === "level" ? [523.25, 659.25, 783.99, 1046.5]
+        const notes = kind === "tick" ? [720]
+          : kind === "legendary" ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
+          : kind === "level" ? [523.25, 659.25, 783.99, 1046.5]
           : kind === "reward" ? [523.25, 659.25, 880]
           : kind === "remove" ? [392, 329.63]
           : [587.33, 783.99];
@@ -3261,54 +3396,49 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         notes.forEach((f, idx) => {
           const osc = gameSfxCtx.createOscillator();
           const gain = gameSfxCtx.createGain();
-          osc.type = "sine";
+          osc.type = kind === "tick" ? "triangle" : "sine";
           osc.frequency.value = f;
-          const stAt = t0 + idx * 0.065;
+          const stAt = t0 + idx * (kind === "tick" ? 0 : 0.065);
           gain.gain.setValueAtTime(0.0001, stAt);
-          gain.gain.exponentialRampToValueAtTime(0.09, stAt + 0.02);
-          gain.gain.exponentialRampToValueAtTime(0.0001, stAt + 0.42);
+          gain.gain.exponentialRampToValueAtTime(kind === "tick" ? 0.03 : 0.085, stAt + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, stAt + (kind === "tick" ? 0.06 : 0.42));
           osc.connect(gain).connect(gameSfxCtx.destination);
           osc.start(stAt);
-          osc.stop(stAt + 0.45);
+          osc.stop(stAt + (kind === "tick" ? 0.08 : 0.45));
         });
       } catch {}
     }
 
     function spawnJuice(cx, cy, color, label, count = 18) {
-      gameEffects.shake = Math.max(gameEffects.shake, 3.2);
+      gameEffects.shake = Math.max(gameEffects.shake, 3.0);
       gameEffects.lumiJump = 1.0;
       for (let i = 0; i < count; i++) {
         const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
         const spd = 1.2 + Math.random() * 2.8;
         gameEffects.particles.push({
-          x: cx, y: cy,
-          vx: Math.cos(a) * spd,
-          vy: Math.sin(a) * spd - 1.6,
-          r: 2 + Math.random() * 2.5,
-          life: 1,
-          decay: 0.018 + Math.random() * 0.015,
+          x: cx, y: cy, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd - 1.6,
+          r: 2 + Math.random() * 2.6, life: 1, decay: 0.018 + Math.random() * 0.015,
           color: i % 2 === 0 ? color : "#F6E3B4",
         });
       }
-      if (label) {
-        gameEffects.floats.push({ x: cx, y: cy - 18, text: label, life: 1, color: color || "#F6E3B4" });
-      }
+      if (label) gameEffects.floats.push({ x: cx, y: cy - 22, text: label, life: 1, color: color || "#F6E3B4" });
     }
 
-    function gameAward(stars, xp, label) {
+    function gameAward(stars, xp, label, bonusSpins = 0) {
       const st = getGameState();
       const prevLv = gameLevelInfo(st.xp).lv;
       st.stars = Math.max(0, (Number(st.stars) || 0) + stars);
       st.xp = Math.max(0, (Number(st.xp) || 0) + xp);
+      if (bonusSpins > 0) st.freeSpins = (Number(st.freeSpins) || 0) + bonusSpins;
       const nextLv = gameLevelInfo(st.xp).lv;
       saveGameState();
       if (nextLv > prevLv) {
         playChime("level");
-        showStatus(`🎉 Level Up! You reached Scholar Lv.${nextLv} — ${gameLevelInfo(st.xp).rank}! New buildings unlocked!`);
-        spawnJuice(gameEffects.lastCenterX || 320, gameEffects.lastCenterY || 220, "#34D399", `LEVEL ${nextLv}!`, 28);
+        showStatus(`🎉 Level Up! Scholar Lv.${nextLv} — ${gameLevelInfo(st.xp).rank}!`);
+        spawnJuice(gameEffects.lastCenterX, gameEffects.lastCenterY, "#34D399", `LEVEL ${nextLv}!`, 28);
       } else {
         playChime("reward");
-        spawnJuice(gameEffects.lastCenterX || 320, gameEffects.lastCenterY || 220, "#FBBF24", label || `+${stars}★  +${xp} XP`, 18);
+        spawnJuice(gameEffects.lastCenterX, gameEffects.lastCenterY, "#FBBF24", label || `+${stars}★`, 18);
       }
       renderTabs();
     }
@@ -3320,35 +3450,217 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       (DATA.assignments || []).forEach(a => { if (a.course) set.add(String(a.course).replace(/\s+/g, "").toUpperCase()); });
       return Array.from(set).sort();
     }
-
     function fmtTimerMMSS(sec) {
       const s = Math.max(0, Math.floor(sec));
       return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
     }
 
+    function rollGachaCard() {
+      const r = Math.random() * 100;
+      let rarity = "common";
+      if (r < 7) rarity = "legendary";
+      else if (r < 25) rarity = "epic";
+      else if (r < 55) rarity = "rare";
+      const pool = GAME_CATALOG.filter(c => c.rarity === rarity);
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    function renderSpinWheelCanvas() {
+      const cv = document.getElementById("spinWheelCanvas");
+      if (!cv) return;
+      const ctx = cv.getContext("2d");
+      if (!ctx) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const sz = 168;
+      cv.width = sz * dpr; cv.height = sz * dpr;
+      cv.style.width = sz + "px"; cv.style.height = sz + "px";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const cx = sz / 2, cy = sz / 2, rad = 74;
+      const wedges = ["common", "rare", "common", "epic", "rare", "common", "legendary", "rare"];
+      const step = (Math.PI * 2) / wedges.length;
+      ctx.clearRect(0, 0, sz, sz);
+      wedges.forEach((rar, i) => {
+        const a0 = gameWheelAngle + i * step;
+        const a1 = a0 + step;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, rad, a0, a1); ctx.closePath();
+        ctx.fillStyle = RARITY_META[rar].wheelColor;
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,0.45)"; ctx.lineWidth = 1.6; ctx.stroke();
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(a0 + step / 2);
+        ctx.fillStyle = "#FFFFFF"; ctx.font = "bold 9px 'JetBrains Mono', monospace";
+        ctx.textAlign = "right"; ctx.fillText(RARITY_META[rar].label.slice(0, 4).toUpperCase(), rad - 8, 3);
+        ctx.restore();
+      });
+      // Golden outer rim + center gem
+      ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.strokeStyle = "#FBBF24"; ctx.lineWidth = 3.5; ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+      ctx.fillStyle = "#0F172A"; ctx.fill();
+      ctx.strokeStyle = "#FBBF24"; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.fillStyle = "#FDE68A"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center"; ctx.fillText("★", cx, cy + 4);
+      // Top pointer needle
+      ctx.beginPath(); ctx.moveTo(cx - 8, 2); ctx.lineTo(cx + 8, 2); ctx.lineTo(cx, 18); ctx.closePath();
+      ctx.fillStyle = "#FDE047"; ctx.fill(); ctx.strokeStyle = "#78350F"; ctx.lineWidth = 1.2; ctx.stroke();
+    }
+
+    function startSpinWheel() {
+      if (gameSpinning) return;
+      const st = getGameState();
+      const usingFree = (Number(st.freeSpins) || 0) > 0;
+      if (!usingFree && st.stars < GAME_SPIN_COST) {
+        showStatus(`Need ${GAME_SPIN_COST} ★ (or 1 Free Spin ticket) to spin! Complete a Quest or Focus Sprint.`, true);
+        return;
+      }
+      if (usingFree) st.freeSpins -= 1;
+      else st.stars -= GAME_SPIN_COST;
+      saveGameState();
+
+      const won = rollGachaCard();
+      const wedges = ["common", "rare", "common", "epic", "rare", "common", "legendary", "rare"];
+      const matching = wedges.map((w, i) => w === won.rarity ? i : -1).filter(i => i >= 0);
+      const targetIdx = matching[Math.floor(Math.random() * matching.length)];
+      const step = (Math.PI * 2) / wedges.length;
+      const desiredMod = -Math.PI / 2 - (targetIdx * step + step / 2);
+      const startAngle = gameWheelAngle;
+      const turns = 5 + Math.floor(Math.random() * 2);
+      const endAngle = startAngle + turns * Math.PI * 2 + (((desiredMod - startAngle) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+
+      gameSpinning = true;
+      const tStart = performance.now();
+      const dur = 2800;
+      let lastTickIdx = -1;
+
+      const anim = (now) => {
+        const p = Math.min(1, (now - tStart) / dur);
+        const ease = 1 - Math.pow(1 - p, 3.2);
+        gameWheelAngle = startAngle + (endAngle - startAngle) * ease;
+        const curIdx = Math.floor((gameWheelAngle / step) + 100);
+        if (curIdx !== lastTickIdx) { lastTickIdx = curIdx; playChime("tick"); }
+        renderSpinWheelCanvas();
+        if (p < 1) {
+          requestAnimationFrame(anim);
+        } else {
+          gameSpinning = false;
+          const prev = st.cards[won.id];
+          let isDup = false, xpGain = 0, starBonus = 0;
+          if (prev) {
+            isDup = true;
+            xpGain = 60; starBonus = 15;
+            prev.xp = (Number(prev.xp) || 0) + xpGain;
+            prev.count = (Number(prev.count) || 1) + 1;
+            st.stars += starBonus;
+          } else {
+            st.cards[won.id] = { xp: 0, count: 1 };
+          }
+          st.xp = (Number(st.xp) || 0) + 20;
+          gameTool = won.id;
+          gameRevealCard = { card: won, isDup, xpGain, starBonus };
+          saveGameState();
+          playChime(won.rarity === "legendary" ? "legendary" : "level");
+          renderTabs();
+          renderPanel(false, true);
+        }
+      };
+      requestAnimationFrame(anim);
+    }
+
+    function renderMlCard(card, st, isModal = false) {
+      const owned = st.cards[card.id];
+      const rar = RARITY_META[card.rarity];
+      const ci = owned ? cardLevelInfo(owned.xp) : { lv: 0, cur: 0, need: 30, pct: 0 };
+      const stage = cardStageInfo(card, ci.lv || 1);
+      const isSelected = gameTool === card.id;
+      const starsTxt = "★".repeat(stage.idx + 1) + "☆".repeat(2 - stage.idx);
+      const placedCount = Object.values(st.tiles || {}).filter(v => v === card.id).length;
+
+      return `
+        <article class="ml-card rarity-${card.rarity} ${isModal ? "card-reveal-pop w-full max-w-[280px] mx-auto" : ""} flex flex-col">
+          <div class="ml-holo relative aspect-square bg-[#0A1311]">
+            <img src="/game-assets/${esc(card.id)}.webp" alt="${esc(card.name)}" loading="lazy"
+                 class="w-full h-full object-cover ${owned ? "" : "ml-art-locked"}" />
+            <div class="absolute inset-x-0 top-0 p-2 flex items-center justify-between gap-1">
+              <span class="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold uppercase backdrop-blur-md rarity-pill-${card.rarity}">${esc(rar.label)}</span>
+              <span class="px-2 py-0.5 rounded-full text-[9px] font-mono bg-black/55 text-white backdrop-blur-md border border-white/15">${card.kind === "tree" ? "TREE" : "ANIMAL"}</span>
+            </div>
+            ${owned ? `
+              <div class="absolute inset-x-0 bottom-0 px-2.5 py-1.5 bg-gradient-to-t from-black/85 via-black/45 to-transparent flex items-center justify-between gap-1">
+                <span class="text-[11px] font-mono font-bold text-[#FDE047] tracking-wider">${starsTxt}</span>
+                <span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-black/60 text-white border border-white/20">LV.${ci.lv}</span>
+              </div>
+            ` : `
+              <div class="absolute inset-0 flex flex-col items-center justify-center text-center p-3">
+                <div class="text-2xl font-display font-bold text-white/85">???</div>
+                <div class="text-[10px] font-mono text-white/65 mt-1">Spin Wheel to Unlock</div>
+              </div>
+            `}
+          </div>
+
+          <div class="p-3 space-y-2 flex-1 flex flex-col justify-between">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between gap-1">
+                <h4 class="font-display text-sm font-semibold truncate">${owned ? esc(card.name) : "Mystery Card"}</h4>
+                <span class="text-[9px] font-mono text-[var(--muted-foreground)] shrink-0">${esc(card.habitat)}</span>
+              </div>
+              <div class="text-[10px] text-[var(--muted-foreground)] font-mono truncate">${owned ? `${esc(stage.title)} · ${esc(card.bonus)}` : `Bonus: ${esc(card.bonus)}`}</div>
+              ${owned ? `
+                <div class="h-1.5 rounded-full bg-[var(--secondary)] overflow-hidden mt-1">
+                  <div class="h-full rounded-full transition-all duration-500" style="width:${ci.pct.toFixed(0)}%;background:${rar.color};"></div>
+                </div>
+                <div class="flex justify-between text-[9px] font-mono text-[var(--muted-foreground)]">
+                  <span>${ci.lv >= 10 ? "MAX LV." : `${ci.cur}/${ci.need} XP`}</span>
+                  <span>${placedCount ? `${placedCount} on isle` : "Not placed"}</span>
+                </div>
+              ` : ""}
+            </div>
+
+            ${(!isModal && owned) ? `
+              <div class="flex gap-1.5 pt-1">
+                <button type="button" data-game-feed="${esc(card.id)}" ${ci.lv >= 10 ? "disabled" : ""}
+                  class="flex-1 py-1.5 rounded-lg text-[10px] font-mono font-semibold border border-[var(--border)] bg-[var(--card-solid)] hover:border-[var(--accent)] cursor-pointer transition disabled:opacity-40">
+                  ${ci.lv >= 10 ? "MAX" : `${card.kind === "tree" ? "Water" : "Feed"} ${GAME_FEED_COST}★`}
+                </button>
+                <button type="button" data-game-tool="${esc(card.id)}"
+                  class="flex-1 py-1.5 rounded-lg text-[10px] font-mono font-semibold cursor-pointer transition ${isSelected ? "btn-primary-solid" : "gold-badge hover:opacity-85"}">
+                  ${isSelected ? "Placing ✓" : "Place"}
+                </button>
+              </div>
+            ` : ""}
+          </div>
+        </article>`;
+    }
+
     function renderGame() {
+      ensureGameImages();
       const st = getGameState();
       const li = gameLevelInfo(st.xp);
       const courses = getFocusCourseOptions();
       if (!gameFocus.course && courses.length) gameFocus.course = courses[0];
       const pendingAssigns = (DATA.assignments || [])
-        .map((a, idx) => ({ ...a, _qid: `assign:${a.course}:${a.name}`.slice(0, 110), _idx: idx }))
+        .map((a) => ({ ...a, _qid: `assign:${a.course}:${a.name}`.slice(0, 110) }))
         .filter(a => !a.submitted);
       const completedSet = new Set(st.completedQuests || []);
       const focusPct = gameFocus.totalSec > 0 ? ((gameFocus.totalSec - gameFocus.remainSec) / gameFocus.totalSec) * 100 : 0;
+      const ownedCount = Object.keys(st.cards || {}).filter(id => GAME_BY_ID[id]).length;
       const placedCount = Object.keys(st.tiles || {}).length;
+      const activeToolCard = GAME_BY_ID[gameTool];
+
+      const deckCards = GAME_CATALOG.filter(c => {
+        if (gameDeckFilter === "animal") return c.kind === "animal";
+        if (gameDeckFilter === "tree") return c.kind === "tree";
+        if (gameDeckFilter === "owned") return Boolean(st.cards[c.id]);
+        return true;
+      });
 
       return `
         <div class="space-y-5 reveal">
-          <!-- Editorial RPG Status Banner -->
           ${editorialBanner({
-            eyebrow: `Sanctuary Isle · Study RPG & Cozy Island Builder`,
+            eyebrow: `Sanctuary Isle v2 · Wildlife & Tree Life Simulator`,
             title: `Scholar <span class="italic font-normal text-[var(--primary)]">Lv.${li.lv} ${esc(li.rank)}</span>`,
-            subtitle: "Finish assignments, run Focus Sprints, and earn Starlight to grow your own glowing isometric island with Lumi your study spirit.",
+            subtitle: "Spin for rare animals & mystical trees, raise Monster-Legends-style evolving cards, and build your living floating sanctuary.",
             stats: [
               { label: "Starlight", id: "gameStarStat", value: `${st.stars} ★`, color: "var(--accent)" },
-              { label: "XP", id: "gameXpStat", value: `${li.cur}/${li.need}` },
-              { label: "Focus Min", id: "gameMinStat", value: `${st.focusMinutes}m`, color: "var(--success)" },
+              { label: "Free Spins", id: "gameSpinStat", value: st.freeSpins || 0, color: "#C084FC" },
+              { label: "Collection", value: `${ownedCount}/${GAME_CATALOG.length}`, color: "var(--success)" },
               { label: "Streak", value: `${st.streak}d` },
             ],
           })}
@@ -3362,160 +3674,192 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <div class="flex-1 min-w-[160px] h-2.5 rounded-full bg-[var(--secondary)] overflow-hidden border border-[var(--border)]">
               <div class="h-full rounded-full transition-all duration-500" style="width:${li.pct.toFixed(1)}%;background:linear-gradient(90deg,var(--primary),var(--accent));"></div>
             </div>
-            <span class="text-[11px] font-mono text-[var(--muted-foreground)] shrink-0">${li.cur} / ${li.need} XP &middot; ${placedCount}/36 tiles built</span>
+            <span class="text-[11px] font-mono text-[var(--muted-foreground)] shrink-0">${li.cur}/${li.need} XP · ${placedCount}/36 built · ${st.focusMinutes}m focused</span>
             <button type="button" id="gameSfxBtn" class="px-2.5 py-1 text-[10px] font-mono rounded-full border border-[var(--border)] bg-[var(--card-solid)] hover:border-[var(--accent)] cursor-pointer transition">${st.sfx ? "🔊 Chimes ON" : "🔇 Chimes OFF"}</button>
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <!-- Left / Main Isometric Island Stage -->
+            <!-- Left / Main Isometric Living Sanctuary Canvas -->
             <div class="lg:col-span-8 space-y-3">
               <div class="relative rounded-3xl overflow-hidden border border-[var(--border)] shadow-xl">
-                <canvas id="gameCanvas" class="w-full block cursor-pointer" style="height:440px;" aria-label="Sanctuary Isle Isometric Builder"></canvas>
+                <canvas id="gameCanvas" class="w-full block cursor-pointer" style="height:450px;" aria-label="Sanctuary Isle Detailed Diorama"></canvas>
 
-                <!-- Top Floating Hint Badge -->
-                <div class="absolute top-3.5 left-4 pointer-events-none flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-mono bg-black/40 text-white backdrop-blur-md border border-white/15">
+                <!-- Floating Mode Badge -->
+                <div class="absolute top-3.5 left-4 pointer-events-none flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-mono bg-black/45 text-white backdrop-blur-md border border-white/15">
                   <span class="w-2 h-2 rounded-full bg-[#34D399] pulse-dot"></span>
-                  <span id="gameToolHint">${gameTool === "remove" ? "Click a building to reclaim 70% ★" : `Click an empty tile to build ${GAME_BUILDINGS.find(b => b.id === gameTool)?.name || ""}`}</span>
+                  <span>${gameTool === "remove" ? "Click a card on island to remove" : gameTool === "pet" ? "Click any animal/tree to pet (+5 XP)" : `Click empty tile to place ${esc(activeToolCard?.name || "Card")} (or occupied to pet!)`}</span>
                 </div>
 
-                <!-- Atmosphere Mood Overlay Bar -->
+                <!-- Mood Bar -->
                 <div class="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-center gap-1.5">
                   ${GAME_MOODS.map(m => `
                     <button type="button" data-game-mood="${m.id}" class="px-2.5 py-1 rounded-full text-[10px] font-mono cursor-pointer transition backdrop-blur-md border ${
                       (st.mood || "auto") === m.id
                         ? "bg-[#E4BD68] text-[#05130E] border-[#E4BD68] font-semibold shadow-sm"
-                        : "bg-black/40 text-white/90 border-white/20 hover:bg-black/60"
+                        : "bg-black/45 text-white/90 border-white/20 hover:bg-black/65"
                     }">${esc(m.label)}</button>
                   `).join("")}
                 </div>
               </div>
 
-              <!-- Build Palette Dock -->
-              <div class="surface-card rounded-2xl p-3 flex flex-wrap items-center gap-2">
-                ${GAME_BUILDINGS.map(b => {
-                  const locked = li.lv < b.unlockLv;
-                  const canAfford = st.stars >= b.cost;
-                  const selected = gameTool === b.id;
-                  return `
-                    <button type="button" data-game-tool="${b.id}" ${locked ? "disabled" : ""}
-                      class="flex-1 min-w-[92px] px-2.5 py-2 rounded-xl border text-left transition cursor-pointer ${
-                        locked
-                          ? "opacity-45 cursor-not-allowed border-[var(--border)] bg-[var(--secondary)]/40"
-                          : selected
-                            ? "border-[var(--accent)] bg-[var(--accent)]/15 shadow-sm ring-1 ring-[var(--accent)]/40"
-                            : "border-[var(--border)] bg-[var(--card-solid)] hover:border-[var(--primary)]"
-                      }">
-                      <div class="flex items-center justify-between gap-1">
-                        <span class="text-[11px] font-semibold truncate">${esc(b.name)}</span>
-                      </div>
-                      <div class="flex items-center justify-between gap-1 mt-0.5 text-[10px] font-mono">
-                        <span class="${canAfford && !locked ? "text-[var(--accent)] font-semibold" : "text-[var(--muted-foreground)]"}">${locked ? `Lv.${b.unlockLv}` : `${b.cost} ★`}</span>
-                        <span class="text-[var(--muted-foreground)]">${esc(b.tag)}</span>
-                      </div>
-                    </button>`;
-                }).join("")}
-                <button type="button" data-game-tool="remove"
-                  class="px-3 py-2 rounded-xl border text-[11px] font-mono font-medium cursor-pointer transition ${
-                    gameTool === "remove"
-                      ? "border-[var(--error)] bg-[var(--error)]/15 text-[var(--error)]"
-                      : "border-[var(--border)] bg-[var(--card-solid)] text-[var(--muted-foreground)] hover:text-[var(--error)]"
-                  }">Clear (70%)</button>
+              <!-- Quick Brush Bar -->
+              <div class="surface-card rounded-2xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button type="button" data-game-tool="pet" class="px-3 py-1.5 rounded-xl text-[11px] font-mono font-semibold border cursor-pointer transition ${gameTool === "pet" ? "emerald-badge" : "border-[var(--border)] bg-[var(--card-solid)] text-[var(--muted-foreground)]"}">💚 Pet / Water</button>
+                  <button type="button" data-game-tool="remove" class="px-3 py-1.5 rounded-xl text-[11px] font-mono font-semibold border cursor-pointer transition ${gameTool === "remove" ? "border-[var(--error)] bg-[var(--error)]/15 text-[var(--error)]" : "border-[var(--border)] bg-[var(--card-solid)] text-[var(--muted-foreground)]"}">↺ Clear Tile</button>
+                </div>
+                <span class="text-[11px] font-mono text-[var(--muted-foreground)]">${activeToolCard ? `Active brush: <strong class="text-[var(--foreground)]">${esc(activeToolCard.name)}</strong>` : "Select any owned card below to place"}</span>
               </div>
             </div>
 
-            <!-- Right Rail: Focus Sprint Timer + Quest Board -->
+            <!-- Right Rail: Gacha Spin Wheel + Focus Sprint -->
             <aside class="lg:col-span-4 space-y-4">
+              <!-- Animated Spin Wheel Card -->
+              <section class="surface-card rounded-3xl p-5 space-y-3 text-center" style="border-top:3px solid #C084FC;">
+                <div class="flex items-center justify-between gap-2 text-left">
+                  <div>
+                    <div class="text-[10px] font-mono uppercase tracking-[0.14em] text-[#C084FC] font-semibold">Wildlife Spin</div>
+                    <h3 class="font-display text-base font-semibold">Discover New Species</h3>
+                  </div>
+                  <span class="rarity-pill-epic px-2 py-0.5 rounded-full text-[10px] font-mono font-bold">${st.freeSpins || 0} FREE</span>
+                </div>
+                <div class="flex justify-center py-1">
+                  <canvas id="spinWheelCanvas" aria-label="Animal and Tree Spin Wheel"></canvas>
+                </div>
+                <button type="button" id="gameSpinBtn" class="btn-primary-solid w-full py-2.5 rounded-xl text-xs font-semibold cursor-pointer transition shadow-md">
+                  ${(st.freeSpins || 0) > 0 ? `Spin Wheel (FREE · ${st.freeSpins} left)` : `Spin Wheel (${GAME_SPIN_COST} ★)`}
+                </button>
+                <div class="text-[9px] font-mono text-[var(--muted-foreground)]">Common 45% · Rare 30% · Epic 18% · Legendary 7%</div>
+              </section>
+
               <!-- Focus Sprint Card -->
-              <section class="surface-card rounded-3xl p-5 space-y-4" style="border-top:3px solid var(--accent);">
+              <section class="surface-card rounded-3xl p-5 space-y-3" style="border-top:3px solid var(--accent);">
                 <div class="flex items-center justify-between gap-2">
                   <div>
                     <div class="text-[10px] font-mono uppercase tracking-[0.14em] text-[var(--accent)] font-semibold">Focus Sprint</div>
                     <h3 class="font-display text-base font-semibold">Study With Lumi</h3>
                   </div>
-                  ${gameFocus.course ? courseAvatar(gameFocus.course, 36) : ""}
+                  ${gameFocus.course ? courseAvatar(gameFocus.course, 34) : ""}
                 </div>
-
                 ${courses.length ? `
-                  <select id="gameCourseSel" class="w-full px-3 py-1.5 text-xs rounded-xl border border-[var(--border)] bg-[var(--card-solid)] text-[var(--foreground)] focus:outline-none">
+                  <select id="gameCourseSel" class="w-full px-3 py-1.5 text-xs rounded-xl border border-[var(--border)] bg-[var(--card-solid)] text-[var(--foreground)]">
                     ${courses.map(c => `<option value="${esc(c)}" ${gameFocus.course === c ? "selected" : ""}>${esc(c)} · ${esc(courseMeta(c).shortName || courseMeta(c).fullName)}</option>`).join("")}
                   </select>
                 ` : ""}
-
-                <div class="flex items-center justify-center py-1">
-                  <div class="relative inline-flex items-center justify-center" style="width:136px;height:136px;">
-                    <svg width="136" height="136" viewBox="0 0 136 136" class="-rotate-90">
-                      <circle cx="68" cy="68" r="58" fill="none" stroke="var(--secondary)" stroke-width="9"/>
-                      <circle id="gameTimerArc" cx="68" cy="68" r="58" fill="none" stroke="var(--primary)" stroke-width="9" stroke-linecap="round"
-                              stroke-dasharray="${(2*Math.PI*58).toFixed(2)}" stroke-dashoffset="${((2*Math.PI*58)*(1-focusPct/100)).toFixed(2)}" class="ring-progress"/>
+                <div class="flex items-center justify-center">
+                  <div class="relative inline-flex items-center justify-center" style="width:116px;height:116px;">
+                    <svg width="116" height="116" viewBox="0 0 116 116" class="-rotate-90">
+                      <circle cx="58" cy="58" r="49" fill="none" stroke="var(--secondary)" stroke-width="8"/>
+                      <circle id="gameTimerArc" cx="58" cy="58" r="49" fill="none" stroke="var(--primary)" stroke-width="8" stroke-linecap="round"
+                              stroke-dasharray="${(2*Math.PI*49).toFixed(2)}" stroke-dashoffset="${((2*Math.PI*49)*(1-focusPct/100)).toFixed(2)}" class="ring-progress"/>
                     </svg>
                     <div class="absolute text-center">
-                      <div id="gameTimerText" class="font-mono text-2xl font-semibold tabular-nums">${fmtTimerMMSS(gameFocus.remainSec)}</div>
-                      <div class="text-[9px] font-mono uppercase tracking-widest text-[var(--muted-foreground)] mt-0.5">+${Math.max(15, gameFocus.presetMin * 2)}★ reward</div>
+                      <div id="gameTimerText" class="font-mono text-xl font-semibold tabular-nums">${fmtTimerMMSS(gameFocus.remainSec)}</div>
+                      <div class="text-[8px] font-mono uppercase text-[var(--muted-foreground)]">+1 Spin · +${Math.max(15, gameFocus.presetMin * 2)}★</div>
                     </div>
                   </div>
                 </div>
-
                 <div class="flex justify-center gap-1.5">
                   ${[1, 15, 25, 45].map(min => `
-                    <button type="button" data-game-preset="${min}" class="px-2.5 py-1 text-[10px] font-mono rounded-full border cursor-pointer transition ${
-                      gameFocus.presetMin === min ? "gold-badge font-semibold" : "border-[var(--border)] bg-[var(--card-solid)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-                    }">${min}m</button>
+                    <button type="button" data-game-preset="${min}" class="px-2 py-0.5 text-[10px] font-mono rounded-full border cursor-pointer ${gameFocus.presetMin === min ? "gold-badge font-semibold" : "border-[var(--border)] bg-[var(--card-solid)] text-[var(--muted-foreground)]"}">${min}m</button>
                   `).join("")}
                 </div>
-
                 <div class="flex gap-2">
-                  <button type="button" id="gameStartBtn" class="btn-primary-solid flex-1 py-2 rounded-xl text-xs font-semibold cursor-pointer transition">${gameFocus.running ? "Pause" : "Start Focus"}</button>
-                  <button type="button" id="gameResetBtn" class="px-3 py-2 rounded-xl text-xs border border-[var(--border)] bg-[var(--card-solid)] hover:bg-[var(--secondary)] cursor-pointer transition">Reset</button>
-                </div>
-              </section>
-
-              <!-- Project & Assignment Quest Board -->
-              <section class="surface-card rounded-3xl p-5 space-y-3">
-                <div class="flex items-center justify-between gap-2">
-                  <div>
-                    <div class="text-[10px] font-mono uppercase tracking-[0.14em] text-[var(--primary)] font-semibold">Live Quests</div>
-                    <h3 class="font-display text-base font-semibold">Projects &amp; Tasks</h3>
-                  </div>
-                  <span class="emerald-badge px-2 py-0.5 rounded-full text-[10px] font-mono">+30–60 XP</span>
-                </div>
-
-                <form id="gameQuestForm" class="flex gap-1.5">
-                  <input id="gameQuestInput" type="text" placeholder="Add a project milestone..." class="flex-1 min-w-0 px-3 py-1.5 text-xs rounded-xl border border-[var(--border)] bg-[var(--card-solid)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/35"/>
-                  <button type="submit" class="btn-primary-solid px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer shrink-0">Add</button>
-                </form>
-
-                <div class="space-y-2 max-h-[280px] overflow-y-auto pr-0.5">
-                  ${(st.customQuests || []).map((q, i) => `
-                    <div class="rounded-xl px-3 py-2 border border-[var(--border)] bg-[var(--card-solid)] flex items-center justify-between gap-2 ${q.done ? "opacity-55" : ""}">
-                      <button type="button" data-game-cq-done="${i}" class="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer">
-                        <span class="w-4 h-4 rounded-md border flex items-center justify-center shrink-0 text-[10px] ${q.done ? "bg-[var(--success)] border-[var(--success)] text-white" : "border-[var(--border)]"}">${q.done ? "✓" : ""}</span>
-                        <span class="text-xs truncate ${q.done ? "line-through text-[var(--muted-foreground)]" : "font-medium"}">${esc(q.text)}</span>
-                      </button>
-                      <span class="text-[9px] font-mono text-[var(--accent)] shrink-0">+30★</span>
-                      <button type="button" data-game-cq-del="${i}" class="text-[11px] text-[var(--muted-foreground)] hover:text-[var(--error)] cursor-pointer px-1">&times;</button>
-                    </div>
-                  `).join("")}
-
-                  ${pendingAssigns.slice(0, 6).map(a => {
-                    const done = completedSet.has(a._qid);
-                    const m = courseMeta(a.course);
-                    return `
-                      <button type="button" data-game-aq="${esc(a._qid)}" ${done ? "disabled" : ""}
-                        class="w-full rounded-xl px-3 py-2 border border-[var(--border)] bg-[var(--card-solid)] hover:border-[var(--accent)] flex items-center justify-between gap-2 text-left transition ${done ? "opacity-50 cursor-default" : "cursor-pointer"}">
-                        <div class="flex items-center gap-2 min-w-0 flex-1">
-                          <span style="color:${courseColor(a.course)};" class="shrink-0 inline-flex">${m.svg(15)}</span>
-                          <div class="min-w-0">
-                            <div class="text-xs font-medium truncate ${done ? "line-through" : ""}">${esc(a.name)}</div>
-                            <div class="text-[10px] font-mono text-[var(--muted-foreground)] truncate">${esc(a.course)} &middot; ${esc(a.due || "No due")}</div>
-                          </div>
-                        </div>
-                        <span class="text-[9px] font-mono shrink-0 ${done ? "text-[var(--success)]" : "text-[var(--accent)] font-semibold"}">${done ? "✓ Claimed" : "+50★"}</span>
-                      </button>`;
-                  }).join("")}
+                  <button type="button" id="gameStartBtn" class="btn-primary-solid flex-1 py-2 rounded-xl text-xs font-semibold cursor-pointer">${gameFocus.running ? "Pause" : "Start Focus"}</button>
+                  <button type="button" id="gameResetBtn" class="px-3 py-2 rounded-xl text-xs border border-[var(--border)] bg-[var(--card-solid)] cursor-pointer">Reset</button>
                 </div>
               </section>
             </aside>
           </div>
+
+          <!-- Monster-Legends-Style Collectible Card Deck -->
+          <section class="space-y-4 reveal">
+            <div class="surface-card rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 class="font-display text-lg font-semibold">My Sanctuary Deck (${ownedCount}/${GAME_CATALOG.length} Discovered)</h3>
+                <p class="text-xs text-[var(--muted-foreground)]">Feed animals &amp; water trees to evolve from Stage I → II (Lv.4) → III (Lv.7) and earn Scholar XP!</p>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${[
+                  { k: "all", l: `All (${GAME_CATALOG.length})` },
+                  { k: "animal", l: "Animals (8)" },
+                  { k: "tree", l: "Trees (4)" },
+                  { k: "owned", l: `Owned (${ownedCount})` },
+                ].map(t => `
+                  <button type="button" data-deck-filter="${t.k}" class="px-3 py-1 text-xs font-medium rounded-full border cursor-pointer transition ${
+                    gameDeckFilter === t.k ? "btn-primary-solid" : "border-[var(--border)] bg-[var(--card-solid)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                  }">${esc(t.l)}</button>
+                `).join("")}
+              </div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+              ${deckCards.map(c => renderMlCard(c, st)).join("")}
+            </div>
+          </section>
+
+          <!-- Live University Quest Board -->
+          <section class="surface-card rounded-3xl p-5 space-y-3 reveal">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="text-[10px] font-mono uppercase tracking-[0.14em] text-[var(--primary)] font-semibold">Live Quests · Earns Free Spins!</div>
+                <h3 class="font-display text-lg font-semibold">University Projects &amp; Milestones</h3>
+              </div>
+              <form id="gameQuestForm" class="flex gap-1.5 w-full sm:w-auto sm:min-w-[300px]">
+                <input id="gameQuestInput" type="text" placeholder="Add a project milestone..." class="flex-1 px-3 py-1.5 text-xs rounded-xl border border-[var(--border)] bg-[var(--card-solid)] focus:outline-none"/>
+                <button type="submit" class="btn-primary-solid px-3.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">Add</button>
+              </form>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              ${(st.customQuests || []).map((q, i) => `
+                <div class="rounded-xl px-3 py-2.5 border border-[var(--border)] bg-[var(--card-solid)] flex items-center justify-between gap-2 ${q.done ? "opacity-55" : ""}">
+                  <button type="button" data-game-cq-done="${i}" class="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer">
+                    <span class="w-4 h-4 rounded-md border flex items-center justify-center shrink-0 text-[10px] ${q.done ? "bg-[var(--success)] border-[var(--success)] text-white" : "border-[var(--border)]"}">${q.done ? "✓" : ""}</span>
+                    <span class="text-xs truncate ${q.done ? "line-through text-[var(--muted-foreground)]" : "font-medium"}">${esc(q.text)}</span>
+                  </button>
+                  <span class="text-[9px] font-mono text-[var(--accent)] shrink-0">+30★</span>
+                  <button type="button" data-game-cq-del="${i}" class="text-[11px] text-[var(--muted-foreground)] hover:text-[var(--error)] cursor-pointer">&times;</button>
+                </div>
+              `).join("")}
+              ${pendingAssigns.slice(0, 6).map(a => {
+                const done = completedSet.has(a._qid);
+                const m = courseMeta(a.course);
+                return `
+                  <button type="button" data-game-aq="${esc(a._qid)}" ${done ? "disabled" : ""}
+                    class="rounded-xl px-3 py-2.5 border border-[var(--border)] bg-[var(--card-solid)] hover:border-[var(--accent)] flex items-center justify-between gap-2 text-left transition ${done ? "opacity-50" : "cursor-pointer"}">
+                    <div class="flex items-center gap-2 min-w-0 flex-1">
+                      <span style="color:${courseColor(a.course)};" class="shrink-0 inline-flex">${m.svg(15)}</span>
+                      <div class="min-w-0">
+                        <div class="text-xs font-medium truncate ${done ? "line-through" : ""}">${esc(a.name)}</div>
+                        <div class="text-[10px] font-mono text-[var(--muted-foreground)] truncate">${esc(a.course)} · ${esc(a.due || "No due")}</div>
+                      </div>
+                    </div>
+                    <span class="text-[9px] font-mono shrink-0 ${done ? "text-[var(--success)]" : "text-[var(--accent)] font-semibold"}">${done ? "✓" : "+1 Spin · +50★"}</span>
+                  </button>`;
+              }).join("")}
+            </div>
+          </section>
+
+          <!-- Monster Legends Card Reveal Modal -->
+          ${gameRevealCard ? `
+            <div id="gameRevealModal" class="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+              <div class="surface-card rounded-3xl p-6 max-w-sm w-full text-center space-y-4 shadow-2xl border-2" style="border-color:${RARITY_META[gameRevealCard.card.rarity].color};">
+                <div class="space-y-1">
+                  <div class="text-[10px] font-mono uppercase tracking-[0.2em]" style="color:${RARITY_META[gameRevealCard.card.rarity].color};">
+                    ${gameRevealCard.isDup ? "Duplicate Power-Up!" : "New Species Discovered!"}
+                  </div>
+                  <h3 class="font-display text-2xl font-semibold">${esc(gameRevealCard.card.name)}</h3>
+                </div>
+                ${renderMlCard(gameRevealCard.card, st, true)}
+                <div class="text-xs font-mono text-[var(--muted-foreground)]">
+                  ${gameRevealCard.isDup ? `+${gameRevealCard.xpGain} Card XP · +${gameRevealCard.starBonus} ★ · +20 Scholar XP` : `Added to your Sanctuary Deck! · +20 Scholar XP`}
+                </div>
+                <div class="flex gap-2">
+                  <button type="button" id="revealPlaceBtn" class="btn-primary-solid flex-1 py-2.5 rounded-xl text-xs font-semibold cursor-pointer">Place on Island</button>
+                  <button type="button" id="revealCloseBtn" class="px-4 py-2.5 rounded-xl text-xs border border-[var(--border)] bg-[var(--card-solid)] cursor-pointer">Awesome!</button>
+                </div>
+              </div>
+            </div>
+          ` : ""}
         </div>
       `;
     }
@@ -3528,12 +3872,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       if (txt) txt.textContent = fmtTimerMMSS(gameFocus.remainSec);
       if (arc) {
         const pct = Math.max(0, Math.min(100, ((gameFocus.totalSec - gameFocus.remainSec) / Math.max(1, gameFocus.totalSec)) * 100));
-        arc.setAttribute("stroke-dashoffset", ((2 * Math.PI * 58) * (1 - pct / 100)).toFixed(2));
+        arc.setAttribute("stroke-dashoffset", ((2 * Math.PI * 49) * (1 - pct / 100)).toFixed(2));
       }
       if (gameFocus.remainSec <= 0) {
-        clearInterval(gameFocusTimer);
-        gameFocusTimer = null;
-        gameFocus.running = false;
+        clearInterval(gameFocusTimer); gameFocusTimer = null; gameFocus.running = false;
         const mins = gameFocus.presetMin;
         const rewardStars = Math.max(15, mins * 2);
         const rewardXp = Math.max(20, mins * 3);
@@ -3546,167 +3888,114 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           st.lastFocusDay = today;
         }
         gameFocus.remainSec = gameFocus.totalSec;
-        gameAward(rewardStars, rewardXp, `Sprint Complete! +${rewardStars}★`);
-        showStatus(`Focus Sprint complete (${mins}m)! Earned +${rewardStars} ★ and +${rewardXp} XP.`);
+        gameAward(rewardStars, rewardXp, `+1 Spin · +${rewardStars}★`, 1);
+        showStatus(`Focus Sprint complete (${mins}m)! Earned +1 Free Spin, +${rewardStars} ★ & +${rewardXp} XP.`);
         if (activeTab === "game") renderPanel(false, true);
       }
     }
 
     function initGameCanvas() {
       if (gameStopFn) { gameStopFn(); gameStopFn = null; }
+      ensureGameImages();
+      renderSpinWheelCanvas();
       const canvas = document.getElementById("gameCanvas");
       if (!canvas) return;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-      let w = 680, h = 440, dpr = 1, rafId = 0, alive = true;
+      let w = 680, h = 450, dpr = 1, rafId = 0, alive = true;
       let hoverTile = null;
-      const TW = 66, TH = 33;
-      const origin = () => ({ ox: w / 2, oy: h * 0.36 });
-
+      const TW = 70, TH = 35;
+      const origin = () => ({ ox: w / 2, oy: h * 0.34 });
       const toScreen = (gx, gy, bob = 0) => {
         const { ox, oy } = origin();
         return { x: ox + (gx - gy) * (TW / 2), y: oy + (gx + gy) * (TH / 2) + bob };
       };
       const pickTile = (sx, sy, bob = 0) => {
         const { ox, oy } = origin();
-        const dx = sx - ox;
-        const dy = sy - (oy + bob);
+        const dx = sx - ox, dy = sy - (oy + bob);
         const gx = Math.floor((dx / (TW / 2) + dy / (TH / 2)) / 2);
         const gy = Math.floor((dy / (TH / 2) - dx / (TW / 2)) / 2);
         if (gx >= 0 && gx < GAME_GRID && gy >= 0 && gy < GAME_GRID) return { gx, gy };
         return null;
       };
-
       const resize = () => {
         const rect = canvas.getBoundingClientRect();
         dpr = Math.min(window.devicePixelRatio || 1, 2);
-        w = Math.max(320, rect.width || 680);
-        h = 440;
-        canvas.width = Math.round(w * dpr);
-        canvas.height = Math.round(h * dpr);
+        w = Math.max(320, rect.width || 680); h = 450;
+        canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        gameEffects.lastCenterX = w / 2;
-        gameEffects.lastCenterY = h / 2;
+        gameEffects.lastCenterX = w / 2; gameEffects.lastCenterY = h / 2;
       };
 
-      // Weather particles (petals, fireflies, or raindrops)
-      const ambient = Array.from({ length: 34 }, () => ({
-        x: Math.random() * 800, y: Math.random() * 440,
-        vx: (Math.random() - 0.5) * 0.6, vy: 0.4 + Math.random() * 0.9,
-        s: 1.5 + Math.random() * 2.5, ph: Math.random() * Math.PI * 2,
+      const ambient = Array.from({ length: 38 }, () => ({
+        x: Math.random() * 800, y: Math.random() * 450, s: 1.4 + Math.random() * 2.4, ph: Math.random() * Math.PI * 2,
       }));
-
-      // Lumi study spirit wandering state
       let lumi = { gx: 2.5, gy: 3.5, tx: 3, ty: 3, wait: 60 };
 
       const drawDiamond = (cx, cy, tw, th, fill, stroke) => {
         ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(cx + tw / 2, cy + th / 2);
-        ctx.lineTo(cx, cy + th);
-        ctx.lineTo(cx - tw / 2, cy + th / 2);
-        ctx.closePath();
+        ctx.moveTo(cx, cy); ctx.lineTo(cx + tw / 2, cy + th / 2); ctx.lineTo(cx, cy + th); ctx.lineTo(cx - tw / 2, cy + th / 2); ctx.closePath();
         if (fill) { ctx.fillStyle = fill; ctx.fill(); }
         if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
       };
 
-      const drawBox = (cx, cy, bw, bd, bh, cTop, cLeft, cRight) => {
-        // top
-        drawDiamond(cx, cy - bh, bw, bd, cTop);
-        // left
-        ctx.beginPath();
-        ctx.moveTo(cx - bw / 2, cy - bh + bd / 2);
-        ctx.lineTo(cx, cy - bh + bd);
-        ctx.lineTo(cx, cy + bd);
-        ctx.lineTo(cx - bw / 2, cy + bd / 2);
-        ctx.closePath();
-        ctx.fillStyle = cLeft; ctx.fill();
-        // right
-        ctx.beginPath();
-        ctx.moveTo(cx + bw / 2, cy - bh + bd / 2);
-        ctx.lineTo(cx, cy - bh + bd);
-        ctx.lineTo(cx, cy + bd);
-        ctx.lineTo(cx + bw / 2, cy + bd / 2);
-        ctx.closePath();
-        ctx.fillStyle = cRight; ctx.fill();
-      };
+      const drawCardSprite = (cardId, cx, cy, t, scaleY = 1, isNight = false) => {
+        const card = GAME_BY_ID[cardId];
+        if (!card) return;
+        const st = getGameState();
+        const owned = st.cards[cardId];
+        const ci = cardLevelInfo(owned?.xp || 0);
+        const stage = cardStageInfo(card, ci.lv);
+        const rar = RARITY_META[card.rarity];
+        const rad = 21 + stage.idx * 4.5; // visibly grows as it evolves!
+        const breathe = Math.sin(t * 2.2 + cx * 0.04) * 2.5;
+        const sprY = cy + TH / 2 - rad * 0.92 + breathe;
 
-      const drawStructure = (type, cx, cy, t, moodNight, scaleY = 1) => {
         ctx.save();
-        ctx.translate(cx, cy + TH / 2);
-        ctx.scale(2 - scaleY, scaleY);
-        const by = 0;
-        if (type === "tree") {
-          const sway = Math.sin(t * 1.6 + cx * 0.05) * 2.1;
-          ctx.fillStyle = "rgba(0,0,0,0.16)";
-          ctx.beginPath(); ctx.ellipse(0, 3, 18, 8, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = "#6B4226";
-          ctx.fillRect(-3.5, -24, 7, 24);
-          const puffs = [[-11 + sway * 0.7, -28, 12, "#F9A8D4"], [10 + sway * 0.8, -26, 11, "#F472B6"], [sway, -37, 15, "#FBCFE8"], [-2 + sway, -32, 10, "#FDF2F8"]];
-          puffs.forEach(([px, py, r, col]) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill(); });
-        } else if (type === "lantern") {
-          const glow = ctx.createRadialGradient(0, -34, 2, 0, -34, moodNight ? 68 : 42);
-          glow.addColorStop(0, moodNight ? "rgba(253,224,71,0.58)" : "rgba(251,191,36,0.34)");
-          glow.addColorStop(1, "rgba(251,191,36,0)");
-          ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, -34, moodNight ? 68 : 42, 0, Math.PI * 2); ctx.fill();
-          drawBox(0, -6, 14, 7, 6, "#D4AF37", "#92400E", "#78350F");
-          ctx.fillStyle = "#334155"; ctx.fillRect(-2.5, -34, 5, 28);
-          ctx.fillStyle = "#FEF08A"; ctx.beginPath(); ctx.roundRect(-6.5, -42, 13, 14, 4); ctx.fill();
-          ctx.strokeStyle = "#B45309"; ctx.lineWidth = 1.5; ctx.stroke();
-          ctx.fillStyle = "#D4AF37"; ctx.beginPath(); ctx.moveTo(-9, -41); ctx.lineTo(0, -50); ctx.lineTo(9, -41); ctx.closePath(); ctx.fill();
-        } else if (type === "pond") {
-          drawDiamond(0, -TH / 2 + 1, TW * 0.92, TH * 0.92, "#0EA5E9", "#0369A1");
-          drawDiamond(0, -TH / 2 + 4, TW * 0.78, TH * 0.78, "#38BDF8");
-          const ripple = (t * 0.8) % 1;
-          ctx.strokeStyle = `rgba(255,255,255,${(1 - ripple) * 0.55})`; ctx.lineWidth = 1.2;
-          ctx.beginPath(); ctx.ellipse(0, 1, 6 + ripple * 16, (6 + ripple * 16) * 0.48, 0, 0, Math.PI * 2); ctx.stroke();
-          // lily pad + lotus
-          ctx.fillStyle = "#22C55E"; ctx.beginPath(); ctx.ellipse(-10, -2, 7, 3.8, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = "#F9A8D4"; ctx.beginPath(); ctx.arc(-10, -4, 3, 0, Math.PI * 2); ctx.fill();
-          // swimming golden koi
-          const kx = Math.cos(t * 1.4) * 10, ky = Math.sin(t * 1.4) * 4.5 + 1;
-          ctx.fillStyle = "#F59E0B"; ctx.beginPath(); ctx.ellipse(kx, ky, 4.5, 2.2, Math.atan2(Math.cos(t * 1.4) * 0.5, -Math.sin(t * 1.4)), 0, Math.PI * 2); ctx.fill();
-        } else if (type === "gazebo") {
-          drawBox(0, -14, 44, 22, 6, "#F5F1E8", "#D6CFC0", "#BFB6A4");
-          [[-14, -10], [14, -10], [-14, 4], [14, 4]].forEach(([px, py]) => {
-            ctx.fillStyle = "#E7E2D5"; ctx.fillRect(px - 2, py - 24, 4, 24);
-          });
-          // emerald dome roof
-          ctx.fillStyle = "#0F766E"; ctx.beginPath(); ctx.ellipse(0, -32, 22, 11, 0, Math.PI, 0); ctx.lineTo(0, -20); ctx.closePath(); ctx.fill();
-          ctx.fillStyle = "#10B981"; ctx.beginPath(); ctx.arc(0, -34, 17, Math.PI, 0); ctx.fill();
-          ctx.strokeStyle = "#E4BD68"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(0, -32, 22, 7, 0, 0, Math.PI); ctx.stroke();
-          ctx.fillStyle = "#FDE047"; ctx.beginPath(); ctx.arc(0, -24, 3.2, 0, Math.PI * 2); ctx.fill();
-        } else if (type === "library") {
-          drawBox(0, -16, 48, 24, 28, "#F3EFE6", "#DFD7C8", "#C8BFAE");
-          // glowing arched windows
-          ctx.fillStyle = "#FDE68A";
-          ctx.beginPath(); ctx.roundRect(-14, -22, 6, 11, 3); ctx.roundRect(8, -22, 6, 11, 3); ctx.fill();
-          ctx.fillStyle = "#0F4C3A"; ctx.beginPath(); ctx.arc(0, -44, 18, Math.PI, 0); ctx.fill();
-          ctx.fillStyle = "#10B981"; ctx.beginPath(); ctx.arc(-4, -44, 12, Math.PI * 1.05, Math.PI * 1.85); ctx.fill();
-          ctx.strokeStyle = "#E4BD68"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -62); ctx.lineTo(0, -70); ctx.stroke();
-          ctx.fillStyle = "#FBBF24"; ctx.beginPath(); ctx.arc(0, -72, 3, 0, Math.PI * 2); ctx.fill();
-        } else if (type === "observatory") {
-          drawBox(0, -14, 40, 20, 26, "#E2E8F0", "#CBD5E1", "#94A3B8");
-          ctx.fillStyle = "#1E293B"; ctx.beginPath(); ctx.arc(0, -40, 18, Math.PI, 0); ctx.fill();
-          ctx.strokeStyle = "#E4BD68"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, -40, 18, Math.PI, 0); ctx.stroke();
-          const ang = -0.75 + Math.sin(t * 0.7) * 0.3;
-          ctx.save(); ctx.translate(0, -46); ctx.rotate(ang);
-          ctx.fillStyle = "#E4BD68"; ctx.fillRect(0, -3.5, 26, 7);
-          ctx.fillStyle = "#38BDF8"; ctx.beginPath(); ctx.arc(26, 0, 3.8, 0, Math.PI * 2); ctx.fill();
-          ctx.restore();
-        } else if (type === "shrine") {
-          drawBox(0, -12, 42, 21, 7, "#E2E8F0", "#CBD5E1", "#94A3B8");
-          const fy = -38 + Math.sin(t * 2.2) * 5;
-          const beam = ctx.createLinearGradient(0, fy, 0, -120);
-          beam.addColorStop(0, "rgba(52,211,153,0.42)"); beam.addColorStop(1, "rgba(52,211,153,0)");
-          ctx.fillStyle = beam; ctx.fillRect(-12, -120, 24, 120 + fy);
-          ctx.fillStyle = "rgba(52,211,153,0.85)";
-          ctx.beginPath(); ctx.moveTo(0, fy - 24); ctx.lineTo(13, fy); ctx.lineTo(0, fy + 16); ctx.lineTo(-13, fy); ctx.closePath(); ctx.fill();
-          ctx.fillStyle = "rgba(246,227,180,0.65)";
-          ctx.beginPath(); ctx.moveTo(0, fy - 24); ctx.lineTo(13, fy); ctx.lineTo(0, fy); ctx.closePath(); ctx.fill();
-          ctx.strokeStyle = "#F6E3B4"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(0, fy - 24); ctx.lineTo(13, fy); ctx.lineTo(0, fy + 16); ctx.lineTo(-13, fy); ctx.closePath(); ctx.stroke();
+        // Ground shadow + rarity glow pool
+        ctx.fillStyle = "rgba(0,0,0,0.24)";
+        ctx.beginPath(); ctx.ellipse(cx, cy + TH / 2 + 2, rad * 0.78, rad * 0.32, 0, 0, Math.PI * 2); ctx.fill();
+        if (isNight || card.rarity === "legendary" || card.rarity === "epic") {
+          const glow = ctx.createRadialGradient(cx, sprY, rad * 0.2, cx, sprY, rad * 1.9);
+          glow.addColorStop(0, rar.color + (isNight ? "66" : "3A"));
+          glow.addColorStop(1, rar.color + "00");
+          ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, sprY, rad * 1.9, 0, Math.PI * 2); ctx.fill();
         }
+
+        ctx.translate(cx, sprY);
+        ctx.scale(2 - scaleY, scaleY);
+
+        // Clip circular studio-painted artwork medallion
+        ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.closePath();
+        ctx.save(); ctx.clip();
+        const img = gameImgCache[cardId];
+        if (img && img.complete && img.naturalWidth > 0) {
+          ctx.drawImage(img, -rad, -rad, rad * 2, rad * 2);
+        } else {
+          ctx.fillStyle = rar.color + "33"; ctx.fillRect(-rad, -rad, rad * 2, rad * 2);
+        }
+        ctx.restore();
+
+        // Metallic rarity border ring
+        ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2);
+        ctx.strokeStyle = rar.color; ctx.lineWidth = card.rarity === "legendary" ? 3 : 2.2; ctx.stroke();
+
+        // Stage III golden crown crest
+        if (stage.idx === 2) {
+          ctx.fillStyle = "#FDE047";
+          ctx.beginPath();
+          ctx.moveTo(-7, -rad - 2); ctx.lineTo(-9, -rad - 9); ctx.lineTo(-3, -rad - 5);
+          ctx.lineTo(0, -rad - 11); ctx.lineTo(3, -rad - 5); ctx.lineTo(9, -rad - 9); ctx.lineTo(7, -rad - 2);
+          ctx.closePath(); ctx.fill();
+        }
+
+        // Crisp Lv pill below sprite
+        ctx.fillStyle = "rgba(7,15,13,0.88)";
+        ctx.beginPath(); ctx.roundRect(-16, rad - 7, 32, 13, 6); ctx.fill();
+        ctx.strokeStyle = rar.color; ctx.lineWidth = 1; ctx.stroke();
+        ctx.fillStyle = "#FFFFFF"; ctx.font = "bold 8.5px 'JetBrains Mono', monospace";
+        ctx.textAlign = "center"; ctx.fillText(`Lv${ci.lv}`, 0, rad + 2.5);
         ctx.restore();
       };
 
@@ -3719,14 +4008,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           aura.addColorStop(0, "rgba(253,224,71,0.52)"); aura.addColorStop(1, "rgba(253,224,71,0)");
           ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(lx, ly, 36, 0, Math.PI * 2); ctx.fill();
         }
-        ctx.fillStyle = "rgba(0,0,0,0.18)"; ctx.beginPath(); ctx.ellipse(p.x, p.y + TH / 2 + 1, 9, 4, 0, 0, Math.PI * 2); ctx.fill();
-        // cute round body
+        ctx.fillStyle = "rgba(0,0,0,0.2)"; ctx.beginPath(); ctx.ellipse(p.x, p.y + TH / 2 + 1, 9, 4, 0, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#FEF3C7"; ctx.beginPath(); ctx.arc(lx, ly, 10, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = "#10B981"; ctx.lineWidth = 1.5; ctx.stroke();
-        // golden halo
+        ctx.strokeStyle = "#10B981"; ctx.lineWidth = 1.6; ctx.stroke();
         ctx.strokeStyle = "#FBBF24"; ctx.lineWidth = 1.6;
         ctx.beginPath(); ctx.ellipse(lx, ly - 14, 6.5, 2.2, 0, 0, Math.PI * 2); ctx.stroke();
-        // happy eyes & rosy cheeks
         ctx.fillStyle = "#0F172A";
         ctx.beginPath(); ctx.arc(lx - 3.3, ly - 1, 1.3, 0, Math.PI * 2); ctx.arc(lx + 3.3, ly - 1, 1.3, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "rgba(244,114,182,0.55)";
@@ -3747,41 +4033,39 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         const p = toScreen(picked.gx, picked.gy, Math.sin(tGlobal * 1.4) * 4);
 
         if (gameTool === "remove") {
-          const existing = st.tiles[key];
-          if (!existing) return;
-          const b = GAME_BUILDINGS.find(x => x.id === existing);
-          const refund = Math.round((b?.cost || 20) * 0.7);
+          if (!st.tiles[key]) return;
           delete st.tiles[key];
-          st.stars += refund;
-          playChime("remove");
-          spawnJuice(p.x, p.y, "#F87171", `+${refund}★`, 10);
-          saveGameState();
-          renderPanel(false, true);
-          return;
+          playChime("remove"); spawnJuice(p.x, p.y, "#F87171", "Removed", 10);
+          saveGameState(); renderPanel(false, true); return;
         }
+        // Clicking an occupied tile pets/waters it!
         if (st.tiles[key]) {
-          spawnJuice(p.x, p.y, "#E4BD68", "Tile occupied", 6);
+          const cid = st.tiles[key];
+          const nowMs = Date.now();
+          if (gamePetCooldown[key] && nowMs - gamePetCooldown[key] < 5000) {
+            spawnJuice(p.x, p.y, "#F9A8D4", "Happy! ♥", 8);
+            return;
+          }
+          gamePetCooldown[key] = nowMs;
+          if (st.cards[cid]) st.cards[cid].xp = (Number(st.cards[cid].xp) || 0) + 10;
+          st.xp += 5;
+          gameEffects.bounceMap[key] = 0.01;
+          playChime("place");
+          spawnJuice(p.x, p.y, "#F9A8D4", "♥ +10 Card XP", 14);
+          saveGameState(); renderTabs();
           return;
         }
-        const b = GAME_BUILDINGS.find(x => x.id === gameTool);
-        if (!b) return;
-        if (gameLevelInfo(st.xp).lv < b.unlockLv) {
-          showStatus(`${b.name} unlocks at Scholar Lv.${b.unlockLv}.`, true);
+        if (gameTool === "pet") return;
+        const card = GAME_BY_ID[gameTool];
+        if (!card || !st.cards[card.id]) {
+          showStatus("Spin the wheel first to unlock that card!", true);
           return;
         }
-        if (st.stars < b.cost) {
-          showStatus(`Need ${b.cost} ★ to build ${b.name} (you have ${st.stars} ★). Run a Focus Sprint or finish a Quest!`, true);
-          return;
-        }
-        st.stars -= b.cost;
-        st.tiles[key] = b.id;
+        st.tiles[key] = card.id;
         gameEffects.bounceMap[key] = 0.01;
         playChime("place");
-        spawnJuice(p.x, p.y, "#34D399", `${b.name}!`, 16);
-        saveGameState();
-        const starStat = document.getElementById("gameStarStat");
-        if (starStat) starStat.textContent = `${st.stars} ★`;
-        renderPanel(false, true);
+        spawnJuice(p.x, p.y, RARITY_META[card.rarity].color, card.name + "!", 18);
+        saveGameState(); renderPanel(false, true);
       };
 
       canvas.addEventListener("pointermove", onMove, { passive: true });
@@ -3797,31 +4081,28 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         const mood = st.mood === "auto" ? (document.documentElement.classList.contains("dark") ? "night" : "sunset") : st.mood;
         const isNight = mood === "night";
 
-        // Sky backdrop gradient
         const sky = ctx.createLinearGradient(0, 0, 0, h);
-        if (mood === "night") { sky.addColorStop(0, "#030B0A"); sky.addColorStop(0.6, "#0B2420"); sky.addColorStop(1, "#122E29"); }
+        if (mood === "night") { sky.addColorStop(0, "#030B0A"); sky.addColorStop(0.55, "#0B2420"); sky.addColorStop(1, "#13302B"); }
         else if (mood === "sakura") { sky.addColorStop(0, "#3B1D38"); sky.addColorStop(0.55, "#8B4C6E"); sky.addColorStop(1, "#F3C6D4"); }
         else if (mood === "rain") { sky.addColorStop(0, "#0F1E28"); sky.addColorStop(0.6, "#1E3A47"); sky.addColorStop(1, "#2A4B58"); }
         else { sky.addColorStop(0, "#1D3B35"); sky.addColorStop(0.45, "#6E6548"); sky.addColorStop(1, "#D4A359"); }
         ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
 
-        // Stars / soft moon or sun disc
         if (isNight || mood === "sakura") {
-          ctx.fillStyle = "rgba(255,250,220,0.8)";
-          for (let i = 0; i < 28; i++) {
-            const sx = (i * 97) % w, sy = (i * 53) % (h * 0.55);
-            const tw = 0.4 + 0.6 * Math.sin(tGlobal * 2 + i);
-            ctx.globalAlpha = tw * (isNight ? 0.9 : 0.4);
-            ctx.beginPath(); ctx.arc(sx, sy, (i % 3 === 0 ? 1.7 : 1), 0, Math.PI * 2); ctx.fill();
+          for (let i = 0; i < 32; i++) {
+            const sx = (i * 97) % w, sy = (i * 53) % (h * 0.56);
+            ctx.globalAlpha = (0.35 + 0.65 * Math.sin(tGlobal * 2 + i)) * (isNight ? 0.9 : 0.45);
+            ctx.fillStyle = "rgba(255,250,220,0.9)";
+            ctx.beginPath(); ctx.arc(sx, sy, (i % 4 === 0 ? 1.8 : 1.05), 0, Math.PI * 2); ctx.fill();
           }
           ctx.globalAlpha = 1;
         }
-        const orbX = w * 0.82, orbY = h * 0.2;
-        const orbGrad = ctx.createRadialGradient(orbX, orbY, 8, orbX, orbY, 72);
+        const orbX = w * 0.83, orbY = h * 0.2;
+        const orbGrad = ctx.createRadialGradient(orbX, orbY, 8, orbX, orbY, 76);
         orbGrad.addColorStop(0, isNight ? "rgba(246,227,180,0.9)" : "rgba(254,240,138,0.85)");
-        orbGrad.addColorStop(0.4, isNight ? "rgba(52,211,153,0.22)" : "rgba(251,191,36,0.28)");
+        orbGrad.addColorStop(0.45, isNight ? "rgba(52,211,153,0.22)" : "rgba(251,191,36,0.28)");
         orbGrad.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = orbGrad; ctx.beginPath(); ctx.arc(orbX, orbY, 72, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = orbGrad; ctx.beginPath(); ctx.arc(orbX, orbY, 76, 0, Math.PI * 2); ctx.fill();
 
         ctx.save();
         if (gameEffects.shake > 0.1) {
@@ -3830,65 +4111,62 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
 
         const bob = Math.sin(tGlobal * 1.4) * 4;
-        // Island underside shadow
-        ctx.fillStyle = "rgba(0,0,0,0.28)";
-        ctx.beginPath(); ctx.ellipse(w / 2, h * 0.82, 160, 26, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "rgba(0,0,0,0.32)";
+        ctx.beginPath(); ctx.ellipse(w / 2, h * 0.83, 175, 28, 0, 0, Math.PI * 2); ctx.fill();
 
-        // Floating limestone cliff base (left & right faces)
-        const leftCorner = toScreen(0, GAME_GRID, bob);
-        const frontCorner = toScreen(GAME_GRID, GAME_GRID, bob);
-        const rightCorner = toScreen(GAME_GRID, 0, bob);
+        // Terraced limestone floating cliff + hanging emerald vines + crystal roots
+        const leftC = toScreen(0, GAME_GRID, bob);
+        const frontC = toScreen(GAME_GRID, GAME_GRID, bob);
+        const rightC = toScreen(GAME_GRID, 0, bob);
         ctx.beginPath();
-        ctx.moveTo(leftCorner.x, leftCorner.y + 4);
-        ctx.lineTo(frontCorner.x, frontCorner.y + 4);
-        ctx.lineTo(frontCorner.x, frontCorner.y + 52);
-        ctx.lineTo(leftCorner.x + 22, leftCorner.y + 38);
-        ctx.closePath();
-        ctx.fillStyle = isNight ? "#1E2925" : "#8D7B68"; ctx.fill();
-
+        ctx.moveTo(leftC.x, leftC.y + 4); ctx.lineTo(frontC.x, frontC.y + 4);
+        ctx.lineTo(frontC.x, frontC.y + 58); ctx.lineTo(leftC.x + 28, leftC.y + 42); ctx.closePath();
+        ctx.fillStyle = isNight ? "#22302B" : "#8F7C67"; ctx.fill();
         ctx.beginPath();
-        ctx.moveTo(rightCorner.x, rightCorner.y + 4);
-        ctx.lineTo(frontCorner.x, frontCorner.y + 4);
-        ctx.lineTo(frontCorner.x, frontCorner.y + 52);
-        ctx.lineTo(rightCorner.x - 22, rightCorner.y + 38);
-        ctx.closePath();
-        ctx.fillStyle = isNight ? "#141D1A" : "#6C5B4B"; ctx.fill();
+        ctx.moveTo(rightC.x, rightC.y + 4); ctx.lineTo(frontC.x, frontC.y + 4);
+        ctx.lineTo(frontC.x, frontC.y + 58); ctx.lineTo(rightC.x - 28, rightC.y + 42); ctx.closePath();
+        ctx.fillStyle = isNight ? "#151E1B" : "#6D5B48"; ctx.fill();
+        // Hanging emerald vine tassels
+        ctx.strokeStyle = isNight ? "#10B981" : "#15803D"; ctx.lineWidth = 2.4;
+        for (let i = 1; i <= 5; i++) {
+          const vx = leftC.x + (frontC.x - leftC.x) * (i / 6);
+          const vy = leftC.y + (frontC.y - leftC.y) * (i / 6) + 5;
+          const vlen = 12 + (i % 3) * 8 + Math.sin(tGlobal * 1.5 + i) * 2;
+          ctx.beginPath(); ctx.moveTo(vx, vy); ctx.lineTo(vx, vy + vlen); ctx.stroke();
+        }
+        // Subtle glowing root crystal at front point
+        ctx.fillStyle = "#34D399";
+        ctx.beginPath(); ctx.moveTo(frontC.x, frontC.y + 54); ctx.lineTo(frontC.x - 6, frontC.y + 66); ctx.lineTo(frontC.x, frontC.y + 74); ctx.lineTo(frontC.x + 6, frontC.y + 66); ctx.closePath(); ctx.fill();
 
-        // Draw 6x6 turf tiles
+        // 6x6 lush isometric turf tiles
         for (let gx = 0; gx < GAME_GRID; gx++) {
           for (let gy = 0; gy < GAME_GRID; gy++) {
             const p = toScreen(gx, gy, bob);
             const alt = (gx + gy) % 2 === 0;
-            const col = isNight
-              ? (alt ? "#145342" : "#114738")
-              : (alt ? "#228B5E" : "#1E7C53");
-            drawDiamond(p.x, p.y, TW, TH, col, "rgba(255,255,255,0.08)");
+            const col = isNight ? (alt ? "#145946" : "#104A3A") : (alt ? "#259163" : "#1E8055");
+            drawDiamond(p.x, p.y, TW, TH, col, "rgba(255,255,255,0.09)");
             if (hoverTile && hoverTile.gx === gx && hoverTile.gy === gy) {
-              drawDiamond(p.x, p.y, TW, TH, gameTool === "remove" ? "rgba(248,113,113,0.28)" : "rgba(228,189,104,0.34)", "#F6E3B4");
+              drawDiamond(p.x, p.y, TW, TH, gameTool === "remove" ? "rgba(248,113,113,0.3)" : "rgba(228,189,104,0.36)", "#F6E3B4");
             }
           }
         }
 
-        // Update Lumi hopping
+        // Lumi wandering
         if (gameEffects.lumiJump > 0) gameEffects.lumiJump = Math.max(0, gameEffects.lumiJump - 0.03);
         const dx = lumi.tx - lumi.gx, dy = lumi.ty - lumi.gy;
-        if (Math.hypot(dx, dy) > 0.04) {
-          lumi.gx += dx * 0.025; lumi.gy += dy * 0.025;
-        } else if (--lumi.wait <= 0) {
+        if (Math.hypot(dx, dy) > 0.04) { lumi.gx += dx * 0.025; lumi.gy += dy * 0.025; }
+        else if (--lumi.wait <= 0) {
           const open = [];
           for (let x = 0; x < GAME_GRID; x++) for (let y = 0; y < GAME_GRID; y++) if (!st.tiles[`${x},${y}`]) open.push([x, y]);
-          if (open.length) {
-            const pick = open[Math.floor(Math.random() * open.length)];
-            lumi.tx = pick[0]; lumi.ty = pick[1];
-          }
+          if (open.length) { const pick = open[Math.floor(Math.random() * open.length)]; lumi.tx = pick[0]; lumi.ty = pick[1]; }
           lumi.wait = 90 + Math.floor(Math.random() * 140);
         }
 
-        // Depth-sort buildings + Lumi
+        // Depth-sort sprites + Lumi
         const drawList = [];
-        for (const [k, bType] of Object.entries(st.tiles || {})) {
+        for (const [k, cid] of Object.entries(st.tiles || {})) {
           const [gx, gy] = k.split(",").map(Number);
-          drawList.push({ sort: gx + gy, kind: "b", key: k, bType, gx, gy });
+          drawList.push({ sort: gx + gy, kind: "c", key: k, cid, gx, gy });
         }
         drawList.push({ sort: lumi.gx + lumi.gy + 0.05, kind: "lumi" });
         drawList.sort((a, b) => a.sort - b.sort);
@@ -3901,26 +4179,23 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             if (gameEffects.bounceMap[item.key] !== undefined) {
               const bv = gameEffects.bounceMap[item.key] + 0.07;
               if (bv >= 1) delete gameEffects.bounceMap[item.key];
-              else {
-                gameEffects.bounceMap[item.key] = bv;
-                sc = 1 + Math.sin(bv * Math.PI * 2.5) * 0.28 * (1 - bv);
-              }
+              else { gameEffects.bounceMap[item.key] = bv; sc = 1 + Math.sin(bv * Math.PI * 2.5) * 0.28 * (1 - bv); }
             }
-            drawStructure(item.bType, p.x, p.y, tGlobal, isNight, sc);
+            drawCardSprite(item.cid, p.x, p.y, tGlobal, sc, isNight);
           }
         }
 
-        // Ambient weather particles
+        // Weather particles
         for (const wp of ambient) {
           if (mood === "rain") {
             wp.x -= 2.2; wp.y += 6.5;
             if (wp.y > h) { wp.y = -10; wp.x = Math.random() * (w + 120); }
-            ctx.strokeStyle = "rgba(186,230,253,0.42)"; ctx.lineWidth = 1;
+            ctx.strokeStyle = "rgba(186,230,253,0.44)"; ctx.lineWidth = 1;
             ctx.beginPath(); ctx.moveTo(wp.x, wp.y); ctx.lineTo(wp.x + 5, wp.y - 13); ctx.stroke();
           } else if (mood === "sakura") {
             wp.x += Math.sin(tGlobal + wp.ph) * 0.9 - 0.5; wp.y += 0.9;
             if (wp.y > h) { wp.y = -8; wp.x = Math.random() * w; }
-            ctx.fillStyle = "rgba(251,207,232,0.82)";
+            ctx.fillStyle = "rgba(251,207,232,0.85)";
             ctx.beginPath(); ctx.ellipse(wp.x, wp.y, wp.s * 1.4, wp.s * 0.8, tGlobal + wp.ph, 0, Math.PI * 2); ctx.fill();
           } else {
             wp.x += Math.sin(tGlobal * 0.8 + wp.ph) * 0.45; wp.y -= 0.25;
@@ -3930,23 +4205,20 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           }
         }
 
-        // Juice particles & floating text
         gameEffects.particles = gameEffects.particles.filter(pt => {
           pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.08; pt.life -= pt.decay;
           if (pt.life <= 0) return false;
           ctx.globalAlpha = pt.life; ctx.fillStyle = pt.color;
           ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
-          ctx.globalAlpha = 1;
-          return true;
+          ctx.globalAlpha = 1; return true;
         });
         gameEffects.floats = gameEffects.floats.filter(ft => {
-          ft.y -= 0.85; ft.life -= 0.018;
+          ft.y -= 0.85; ft.life -= 0.017;
           if (ft.life <= 0) return false;
           ctx.globalAlpha = ft.life; ctx.font = "bold 12px 'JetBrains Mono', monospace";
           ctx.textAlign = "center"; ctx.fillStyle = ft.color;
           ctx.fillText(ft.text, ft.x, ft.y);
-          ctx.globalAlpha = 1;
-          return true;
+          ctx.globalAlpha = 1; return true;
         });
 
         ctx.restore();
@@ -3974,45 +4246,73 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       panel.querySelectorAll("[data-game-tool]").forEach(btn => {
         btn.addEventListener("click", () => { gameTool = btn.dataset.gameTool; renderPanel(false, true); });
       });
-      panel.querySelectorAll("[data-game-mood]").forEach(btn => {
+      panel.querySelectorAll("[data-deck-filter]").forEach(btn => {
+        btn.addEventListener("click", () => { gameDeckFilter = btn.dataset.deckFilter; renderPanel(false, true); });
+      });
+      panel.querySelectorAll("[data-game-feed]").forEach(btn => {
         btn.addEventListener("click", () => {
-          getGameState().mood = btn.dataset.gameMood;
-          saveGameState();
-          renderPanel(false, true);
+          const cid = btn.dataset.gameFeed;
+          const card = GAME_BY_ID[cid];
+          const st = getGameState();
+          const owned = st.cards[cid];
+          if (!card || !owned) return;
+          if (st.stars < GAME_FEED_COST) { showStatus(`Need ${GAME_FEED_COST} ★ to raise ${card.name}!`, true); return; }
+          const prevLv = cardLevelInfo(owned.xp).lv;
+          const prevStage = cardStageInfo(card, prevLv).idx;
+          st.stars -= GAME_FEED_COST;
+          owned.xp = (Number(owned.xp) || 0) + 35;
+          const newLv = cardLevelInfo(owned.xp).lv;
+          const newStage = cardStageInfo(card, newLv).idx;
+          if (newLv > prevLv) {
+            st.xp += 25;
+            playChime("level");
+            const evoMsg = newStage > prevStage ? ` ✨ EVOLVED to ${cardStageInfo(card, newLv).title}!` : "";
+            showStatus(`${card.name} leveled up to Lv.${newLv}!${evoMsg} (+25 Scholar XP)`);
+          } else {
+            playChime("place");
+          }
+          saveGameState(); renderTabs(); renderPanel(false, true);
         });
       });
+      document.getElementById("gameSpinBtn")?.addEventListener("click", startSpinWheel);
+      document.querySelectorAll('[data-game-reveal-portal="1"]').forEach(el => el.remove());
+      const _rm = document.getElementById("gameRevealModal");
+      if (_rm && _rm.parentElement !== document.body) {
+        _rm.setAttribute("data-game-reveal-portal", "1");
+        document.body.appendChild(_rm);
+      }
+      _rm?.addEventListener("click", (e) => { if (e.target === _rm) { gameRevealCard = null; _rm.remove(); renderPanel(false, true); } });
+      document.getElementById("revealCloseBtn")?.addEventListener("click", () => { gameRevealCard = null; document.querySelectorAll('[data-game-reveal-portal="1"]').forEach(el => el.remove()); renderPanel(false, true); });
+      document.getElementById("revealPlaceBtn")?.addEventListener("click", () => {
+        if (gameRevealCard?.card?.id) gameTool = gameRevealCard.card.id;
+        gameRevealCard = null;
+        document.querySelectorAll('[data-game-reveal-portal="1"]').forEach(el => el.remove());
+        renderPanel(false, true);
+        window.scrollTo({ top: 180, behavior: "smooth" });
+      });
+      panel.querySelectorAll("[data-game-mood]").forEach(btn => {
+        btn.addEventListener("click", () => { getGameState().mood = btn.dataset.gameMood; saveGameState(); renderPanel(false, true); });
+      });
       document.getElementById("gameSfxBtn")?.addEventListener("click", () => {
-        const st = getGameState();
-        st.sfx = !st.sfx;
-        saveGameState();
-        renderPanel(false, true);
+        const st = getGameState(); st.sfx = !st.sfx; saveGameState(); renderPanel(false, true);
       });
-      document.getElementById("gameCourseSel")?.addEventListener("change", (e) => {
-        gameFocus.course = e.target.value;
-        renderPanel(false, true);
-      });
+      document.getElementById("gameCourseSel")?.addEventListener("change", (e) => { gameFocus.course = e.target.value; renderPanel(false, true); });
       panel.querySelectorAll("[data-game-preset]").forEach(btn => {
         btn.addEventListener("click", () => {
           if (gameFocus.running) { clearInterval(gameFocusTimer); gameFocusTimer = null; gameFocus.running = false; }
           gameFocus.presetMin = Number(btn.dataset.gamePreset) || 25;
-          gameFocus.totalSec = gameFocus.presetMin * 60;
-          gameFocus.remainSec = gameFocus.totalSec;
+          gameFocus.totalSec = gameFocus.presetMin * 60; gameFocus.remainSec = gameFocus.totalSec;
           renderPanel(false, true);
         });
       });
       document.getElementById("gameStartBtn")?.addEventListener("click", () => {
-        if (gameFocus.running) {
-          clearInterval(gameFocusTimer); gameFocusTimer = null; gameFocus.running = false;
-        } else {
-          gameFocus.running = true;
-          gameFocusTimer = setInterval(gameTickFocus, 1000);
-        }
+        if (gameFocus.running) { clearInterval(gameFocusTimer); gameFocusTimer = null; gameFocus.running = false; }
+        else { gameFocus.running = true; gameFocusTimer = setInterval(gameTickFocus, 1000); }
         renderPanel(false, true);
       });
       document.getElementById("gameResetBtn")?.addEventListener("click", () => {
         clearInterval(gameFocusTimer); gameFocusTimer = null; gameFocus.running = false;
-        gameFocus.remainSec = gameFocus.totalSec;
-        renderPanel(false, true);
+        gameFocus.remainSec = gameFocus.totalSec; renderPanel(false, true);
       });
       document.getElementById("gameQuestForm")?.addEventListener("submit", (e) => {
         e.preventDefault();
@@ -4022,28 +4322,18 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         const st = getGameState();
         if (!st.customQuests) st.customQuests = [];
         st.customQuests.unshift({ text, done: false });
-        saveGameState();
-        renderPanel(false, true);
+        saveGameState(); renderPanel(false, true);
       });
       panel.querySelectorAll("[data-game-cq-done]").forEach(btn => {
         btn.addEventListener("click", () => {
           const i = Number(btn.dataset.gameCqDone);
-          const st = getGameState();
-          const q = st.customQuests?.[i];
+          const q = getGameState().customQuests?.[i];
           if (!q || q.done) return;
-          q.done = true;
-          gameAward(30, 40, "Quest Done! +30★");
-          renderPanel(false, true);
+          q.done = true; gameAward(30, 40, "+30★ Quest!"); renderPanel(false, true);
         });
       });
       panel.querySelectorAll("[data-game-cq-del]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const i = Number(btn.dataset.gameCqDel);
-          const st = getGameState();
-          st.customQuests?.splice(i, 1);
-          saveGameState();
-          renderPanel(false, true);
-        });
+        btn.addEventListener("click", () => { getGameState().customQuests?.splice(Number(btn.dataset.gameCqDel), 1); saveGameState(); renderPanel(false, true); });
       });
       panel.querySelectorAll("[data-game-aq]").forEach(btn => {
         btn.addEventListener("click", () => {
@@ -4052,7 +4342,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           if (!st.completedQuests) st.completedQuests = [];
           if (st.completedQuests.includes(qid)) return;
           st.completedQuests.push(qid);
-          gameAward(50, 60, "Task Complete! +50★");
+          gameAward(50, 60, "+1 Spin · +50★!", 1);
           renderPanel(false, true);
         });
       });
@@ -5396,6 +5686,41 @@ def serve_dashboard(data_dir: pathlib.Path, port: int, open_browser: bool = True
                     self._send(200, "application/json; charset=utf-8", body)
                 except Exception as exc:
                     self._send(500, "application/json; charset=utf-8", json.dumps({"error": str(exc)}).encode("utf-8"))
+            elif path.startswith("/game-assets/"):
+                fname = pathlib.Path(urllib.parse.unquote(path[len("/game-assets/"):])).name
+                if not fname or "/" in fname or "\\" in fname or ".." in fname:
+                    self._send(403, "text/plain; charset=utf-8", b"Forbidden")
+                    return
+                candidates = [data_dir / "game_assets" / fname]
+                if "APP_ROOT" in globals():
+                    candidates.append(APP_ROOT / "game_assets" / fname)
+                target = next((p.resolve() for p in candidates if p.is_file()), None)
+                if not target:
+                    self._send(404, "text/plain; charset=utf-8", b"Asset not found")
+                    return
+                st = target.stat()
+                a_etag = f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
+                if self.headers.get("If-None-Match") == a_etag:
+                    try:
+                        self.send_response(304)
+                        self.send_header("ETag", a_etag)
+                        self.send_header("Cache-Control", "public, max-age=86400")
+                        self.end_headers()
+                    except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+                        pass
+                    return
+                mime = "image/webp" if target.suffix.lower() == ".webp" else (mimetypes.guess_type(target.name)[0] or "application/octet-stream")
+                try:
+                    body = target.read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Type", mime)
+                    self.send_header("ETag", a_etag)
+                    self.send_header("Cache-Control", "public, max-age=86400")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+                    pass
             elif path.startswith("/files/"):
                 rel_raw = urllib.parse.unquote(path[len("/files/"):])
                 courses_root = (data_dir / "courses").resolve()

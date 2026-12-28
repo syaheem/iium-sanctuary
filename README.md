@@ -49,9 +49,11 @@ Inside the dashboard, click **`Setup & Sync`** in the left sidebar:
 - **Blazing Fast Local Server:** Built-in gzip compression, `ETag` / `304 Not Modified`, and mtime-fingerprinted caching.
 
 - **Cute Illustrated Subject Icons:** Every course automatically gets a friendly 2-tone rounded-squircle SVG icon (microchip, binary tree, rocket, globe, feather quill, lantern, crescent, Quran on Rehal, sprouting leaf, and more) with clear human-readable names.
-- **Sanctuary Isle (Cozy Study RPG & Floating Island Builder):** Built right inside the dashboard! Complete real assignments, add project milestones, and run **Focus Sprints** with **Lumi** (your study spirit) to earn Starlight (`★`) & XP, level up from *Apprentice* to *Grand Scholar*, and build a glowing 6×6 isometric island with swaying blossom trees, warm lanterns, koi ponds, domed libraries, a rotating observatory, and dynamic weather moods (`Golden Hour`, `Starry Night`, `Sakura`, `Cozy Rain`).
+- **Sanctuary Isle v2 (Wildlife & Tree Life Simulator + Study RPG):** Built right inside the dashboard! Complete real assignments, add project milestones, and run **Focus Sprints** with **Lumi** (your study spirit) to earn Starlight (`★`), XP, and **Free Spins**. Spin the animated **Wildlife Spin Wheel** (`Common 45% / Rare 30% / Epic 18% / Legendary 7%`) to unlock **12 studio-painted holographic collectible cards** (**8 real animals** + **4 mystical trees**), raise them from `Lv.1 → Lv.10` across **3 evolution stages** by feeding & watering, and place them onto a living 6×6 isometric floating island with real artwork, rarity pedestals, and dynamic weather moods (`Golden Hour`, `Starry Night`, `Sakura`, `Cozy Rain`).
 
 ![IIUM Sanctuary Isle Study Game](docs/screenshots/game-dark.png)
+
+![IIUM Sanctuary Collectible Animal & Tree Deck](docs/screenshots/cards-dark.png)
 
 ![IIUM Sanctuary Final Examination Timeline](docs/screenshots/exams-dark.png)
 
