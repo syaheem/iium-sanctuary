@@ -48,13 +48,6 @@ Inside the dashboard, click **`Setup & Sync`** in the left sidebar:
 - **Day & Night Sanctuary Themes:** Sunlit Marble & Emerald (Day) ↔ Midnight Observatory & Gold (Night), interactive 3D hero crystal, single-row scrolling marquee, optional Focus Audio, and a `Motion: ON / OFF` switch.
 - **Blazing Fast Local Server:** Built-in gzip compression, `ETag` / `304 Not Modified`, and mtime-fingerprinted caching.
 
-- **Cute Illustrated Subject Icons:** Every course automatically gets a friendly 2-tone rounded-squircle SVG icon (microchip, binary tree, rocket, globe, feather quill, lantern, crescent, Quran on Rehal, sprouting leaf, and more) with clear human-readable names.
-- **Sanctuary Isle v4 (Unified Monster-Legends Archipelago, Rarity Perks, 4 Life Stages & Mortality):** Built right inside the dashboard! ALL **6 connected biome islands** live synchronously at 60fps in **one pan-and-zoom floating archipelago** (`Bamboo Meadow`, `Sunlit Desert Oasis`, `Lotus Koi Pond`, `Emerald Rainforest`, `Alpine Snow Peak`, `Celestial Sacred Grove`). Unlock **distinct special rarity names** for **Animals** (*Meadowborn · Moonkin · Apex Warden · Mythic Sovereign*) and **Plants** (*Wildbloom · Sunroot · Astral Flora · World Relic*) — each tier grants real **in-game AND website-wide perks** (*Luminous Scholar Crest*, *Priority Deadline Radar*, *Aurora Sheen*, *Royal Gilded Frame & Floating Mini-HUD*). Hatch **8 species-patterned SVG eggs**, grow **4 custom botanical tree seeds**, watch **4 distinct life stages** (*Baby · Middle Age · Adult · Elder* with silver-frosted fur & cozy naps), and care for animal **Vitality** (with **Spirit Memorials**, `Revive Elixir`, and `Reincarnate Egg` with permanent `Legacy` stars).
-
-![IIUM Sanctuary Isle Study Game](docs/screenshots/game-dark.png)
-
-![IIUM Sanctuary Collectible Animal & Tree Deck](docs/screenshots/cards-dark.png)
-
 ![IIUM Sanctuary Final Examination Timeline](docs/screenshots/exams-dark.png)
 
 ---

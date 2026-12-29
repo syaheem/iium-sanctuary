@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import time
-
 import datetime as dt
 from typing import Any
 
@@ -199,51 +197,6 @@ def build_demo_payload() -> dict[str, Any]:
             "CSCI2304": {"id": "", "title": "CSCI 2304 — Operating Systems (ELI5)", "url": "https://notebooklm.google.com/", "style": "Explain Like I'm 5 + exam definitions"},
             "INFO2101": {"id": "", "title": "INFO 2101 — Database Systems", "url": "https://notebooklm.google.com/", "style": "Visual ER diagrams & SQL practice"},
             "MATH1302": {"id": "", "title": "MATH 1302 — Discrete Structures", "url": "https://notebooklm.google.com/", "style": "Step-by-step worked proofs"},
-        },
-        "gameState": {
-            "version": 4,
-            "stars": 480,
-            "xp": 540,
-            "streak": 6,
-            "focusMinutes": 140,
-            "lastFocusDay": "",
-            "sfx": True,
-            "mood": "dawn",
-            "focusBiome": "world",
-            "unlockedBiomes": ["bamboo", "pond", "rainforest", "snow", "celestial"],
-            "eggTokens": 3,
-            "seedTokens": 2,
-            "lastHarvestAt": int(time.time() * 1000) - 2 * 3600 * 1000,
-            "skipDecay": True,
-            "eggs": [
-                {"uid": "demo_egg_1", "cardId": "red_panda", "startedAt": int(time.time() * 1000) - 125 * 1000, "hatchAt": int(time.time() * 1000) - 5 * 1000, "totalSec": 120},
-                {"uid": "demo_egg_2", "cardId": "malayan_tiger", "startedAt": int(time.time() * 1000) - 1320 * 1000, "hatchAt": int(time.time() * 1000) + 2280 * 1000, "totalSec": 3600},
-            ],
-            "seeds": [
-                {"uid": "demo_seed_1", "cardId": "sakura_tree", "startedAt": int(time.time() * 1000) - 95 * 1000, "readyAt": int(time.time() * 1000) - 5 * 1000, "totalSec": 90},
-                {"uid": "demo_seed_2", "cardId": "world_tree", "startedAt": int(time.time() * 1000) - 1600 * 1000, "readyAt": int(time.time() * 1000) + 1100 * 1000, "totalSec": 2700},
-            ],
-            "cards": {
-                "red_panda":      {"level": 2, "xp": 15, "count": 1, "pettedAt": 0, "vitality": 92, "lastCareAt": int(time.time() * 1000), "status": "alive",  "legacy": 0},
-                "sakura_tree":    {"level": 3, "xp": 40, "count": 2, "pettedAt": 0, "vitality": 100,"lastCareAt": int(time.time() * 1000), "status": "alive",  "legacy": 0},
-                "golden_koi":     {"level": 4, "xp": 20, "count": 1, "pettedAt": 0, "vitality": 85, "lastCareAt": int(time.time() * 1000), "status": "alive",  "legacy": 0},
-                "moon_willow":    {"level": 5, "xp": 35, "count": 1, "pettedAt": 0, "vitality": 100,"lastCareAt": int(time.time() * 1000), "status": "alive",  "legacy": 0},
-                "malayan_tapir":  {"level": 5, "xp": 20, "count": 1, "pettedAt": 0, "vitality": 88, "lastCareAt": int(time.time() * 1000), "status": "alive",  "legacy": 0},
-                "malayan_tiger":  {"level": 8, "xp": 40, "count": 1, "pettedAt": 0, "vitality": 96, "lastCareAt": int(time.time() * 1000), "status": "alive",  "legacy": 0},
-                "celestial_stag": {"level": 7, "xp": 10, "count": 1, "pettedAt": 0, "vitality": 100,"lastCareAt": int(time.time() * 1000), "status": "alive",  "legacy": 0},
-                "world_tree":     {"level": 7, "xp": 50, "count": 1, "pettedAt": 0, "vitality": 100,"lastCareAt": int(time.time() * 1000), "status": "alive",  "legacy": 0},
-                "snow_leopard":   {"level": 9, "xp": 25, "count": 2, "pettedAt": 0, "vitality": 72, "lastCareAt": int(time.time() * 1000), "status": "alive",  "legacy": 0},
-                "barn_owl":       {"level": 3, "xp": 10, "count": 1, "pettedAt": 0, "vitality": 0,  "lastCareAt": int(time.time() * 1000), "status": "spirit", "legacy": 0},
-            },
-            "placed": {
-                "bamboo":     ["red_panda", "sakura_tree"],
-                "pond":       ["golden_koi", "moon_willow"],
-                "rainforest": ["malayan_tapir", "malayan_tiger"],
-                "snow":       ["snow_leopard", "barn_owl"],
-                "celestial":  ["celestial_stag", "world_tree"],
-            },
-            "completedQuests": [],
-            "customQuests": [{"text": "Review Week 13 lecture summary", "done": False}],
         },
         "sources": {
             "courses": ["CSCI2304", "INFO2101", "MATH1302", "UNGS1301", "LM2020", "CCUB1061"],
