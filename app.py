@@ -1346,7 +1346,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                    class="w-40 sm:w-72 md:w-80 pl-9 pr-14 py-1.5 text-xs rounded-xl bg-[var(--card-solid)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/35 transition" />
             <button id="openCmdBtn" type="button" title="Open Command Palette (Ctrl+K)"
                     class="absolute right-1.5 px-1.5 py-0.5 text-[10px] font-mono rounded-md bg-[var(--secondary)] text-[var(--muted-foreground)] border border-[var(--border)] hover:text-[var(--foreground)] cursor-pointer transition">Ctrl K</button>
-            <div id="globalSearchDrop" class="hidden absolute right-0 top-[calc(100%+8px)] w-[min(600px,92vw)] max-h-[68vh] overflow-y-auto rounded-2xl surface-card border border-[var(--border)] shadow-2xl p-2 space-y-1 z-50"></div>
+            <div id="globalSearchDrop" class="hidden absolute right-0 top-[calc(100%+8px)] w-[min(600px,92vw)] max-h-[68vh] overflow-y-auto rounded-2xl border border-[var(--border)] shadow-2xl p-2 space-y-1 z-50" style="background:var(--card-solid);backdrop-filter:blur(20px);"></div>
           </div>
 
           <!-- 1-Click Sync Now Button -->
