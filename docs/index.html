@@ -1,0 +1,1018 @@
+<!doctype html>
+<html lang="en" data-theme="night">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>IIUM Sanctuary — Local-First Academic Command Center</title>
+    <meta
+      name="description"
+      content="A calm, 100% local, zero-API academic command center for International Islamic University Malaysia (IIUM) students. No coding skills, no paid API keys, no cloud servers."
+    />
+    <meta property="og:title" content="IIUM Sanctuary — Academic Command Center" />
+    <meta
+      property="og:description"
+      content="All your i-Ta'LeEm courses, PDFs, assignments, i-Ma'luum exam seats, CAM, and optional WhatsApp/Telegram/NotebookLM tools in one fast local dashboard."
+    />
+    <meta property="og:image" content="./screenshots/overview-dark.png" />
+    <meta name="theme-color" content="#080c10" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root,
+      [data-theme="night"] {
+        --bg: #06090c;
+        --bg-elev: rgba(14, 19, 24, 0.78);
+        --bg-soft: rgba(255, 255, 255, 0.035);
+        --border: rgba(255, 255, 255, 0.1);
+        --text: #f3f1ea;
+        --muted: #9aa3ac;
+        --accent: #d9b25f;
+        --accent-soft: rgba(217, 178, 95, 0.14);
+        --accent-border: rgba(217, 178, 95, 0.36);
+        --emerald: #34d399;
+        --emerald-soft: rgba(52, 211, 153, 0.14);
+        --shadow: 0 30px 90px rgba(0, 0, 0, 0.55);
+        --glow-1: rgba(217, 178, 95, 0.16);
+        --glow-2: rgba(16, 185, 129, 0.14);
+      }
+
+      [data-theme="day"] {
+        --bg: #f6f3ec;
+        --bg-elev: rgba(255, 255, 255, 0.86);
+        --bg-soft: rgba(15, 23, 20, 0.04);
+        --border: rgba(15, 23, 20, 0.11);
+        --text: #111c18;
+        --muted: #4b5d56;
+        --accent: #0c6b50;
+        --accent-soft: rgba(12, 107, 80, 0.1);
+        --accent-border: rgba(12, 107, 80, 0.32);
+        --emerald: #047857;
+        --emerald-soft: rgba(4, 120, 87, 0.1);
+        --shadow: 0 28px 70px rgba(17, 28, 24, 0.11);
+        --glow-1: rgba(12, 107, 80, 0.12);
+        --glow-2: rgba(196, 155, 62, 0.12);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+        line-height: 1.6;
+        transition: background 0.35s ease, color 0.35s ease;
+        overflow-x: hidden;
+      }
+
+      .backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background:
+          radial-gradient(ellipse 60% 45% at 18% 8%, var(--glow-1), transparent 70%),
+          radial-gradient(ellipse 55% 45% at 84% 16%, var(--glow-2), transparent 68%),
+          radial-gradient(ellipse 50% 40% at 50% 95%, var(--glow-2), transparent 72%);
+      }
+
+      .container {
+        width: 100%;
+        max-width: 1140px;
+        margin: 0 auto;
+        padding: 0 22px;
+      }
+
+      /* Header */
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        border-bottom: 1px solid var(--border);
+        background: color-mix(in srgb, var(--bg) 78%, transparent);
+      }
+
+      .nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 68px;
+        gap: 16px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        text-decoration: none;
+        color: var(--text);
+        font-weight: 700;
+        font-size: 14px;
+        letter-spacing: 0.01em;
+      }
+
+      .brand-mark {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        background: var(--accent-soft);
+        border: 1px solid var(--accent-border);
+        color: var(--accent);
+        font-family: "Cormorant Garamond", serif;
+        font-size: 20px;
+        font-weight: 600;
+      }
+
+      .nav-links {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+      }
+
+      .nav-links a {
+        color: var(--muted);
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 500;
+        transition: color 0.2s ease;
+      }
+
+      .nav-links a:hover {
+        color: var(--text);
+      }
+
+      .theme-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        border: 1px solid var(--border);
+        background: var(--bg-soft);
+        color: var(--text);
+        border-radius: 999px;
+        padding: 7px 14px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: border-color 0.2s ease, transform 0.15s ease;
+      }
+
+      .theme-btn:hover {
+        border-color: var(--accent-border);
+        transform: translateY(-1px);
+      }
+
+      /* Typography */
+      .serif {
+        font-family: "Cormorant Garamond", Georgia, serif;
+      }
+
+      .mono {
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 14px;
+        border-radius: 999px;
+        border: 1px solid var(--accent-border);
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+      }
+
+      .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: var(--emerald);
+      }
+
+      /* Hero */
+      .hero {
+        padding: 72px 0 44px;
+        text-align: center;
+      }
+
+      .hero h1 {
+        margin: 22px auto 18px;
+        max-width: 820px;
+        font-family: "Cormorant Garamond", Georgia, serif;
+        font-size: clamp(2.8rem, 6vw, 4.9rem);
+        font-weight: 600;
+        line-height: 1.03;
+        letter-spacing: -0.02em;
+      }
+
+      .hero h1 em {
+        font-style: italic;
+        color: var(--accent);
+      }
+
+      .hero p.lead {
+        margin: 0 auto;
+        max-width: 660px;
+        font-size: clamp(1rem, 1.5vw, 1.15rem);
+        color: var(--muted);
+      }
+
+      .cta-row {
+        margin-top: 32px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        border-radius: 999px;
+        padding: 13px 24px;
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+        transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        cursor: pointer;
+      }
+
+      .btn-primary {
+        background: var(--accent);
+        color: #090d10;
+        box-shadow: 0 12px 32px color-mix(in srgb, var(--accent) 30%, transparent);
+      }
+
+      [data-theme="day"] .btn-primary {
+        color: #ffffff;
+      }
+
+      .btn-primary:hover {
+        transform: translateY(-2px);
+      }
+
+      .btn-secondary {
+        background: var(--bg-soft);
+        color: var(--text);
+        border: 1px solid var(--border);
+      }
+
+      .btn-secondary:hover {
+        border-color: var(--accent-border);
+        transform: translateY(-2px);
+      }
+
+      .pill-row {
+        margin-top: 24px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 10px;
+      }
+
+      .mini-pill {
+        font-size: 12px;
+        color: var(--muted);
+        border: 1px solid var(--border);
+        background: var(--bg-soft);
+        padding: 5px 12px;
+        border-radius: 999px;
+      }
+
+      /* Showcase */
+      .showcase {
+        margin-top: 48px;
+        background: var(--bg-elev);
+        border: 1px solid var(--border);
+        border-radius: 26px;
+        padding: 16px;
+        box-shadow: var(--shadow);
+        backdrop-filter: blur(18px);
+      }
+
+      .tab-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+
+      .tab-btn {
+        border: 1px solid var(--border);
+        background: transparent;
+        color: var(--muted);
+        border-radius: 999px;
+        padding: 8px 16px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+
+      .tab-btn.active {
+        background: var(--accent-soft);
+        border-color: var(--accent-border);
+        color: var(--accent);
+      }
+
+      .shot-frame {
+        position: relative;
+        overflow: hidden;
+        border-radius: 18px;
+        border: 1px solid var(--border);
+        background: #050709;
+        cursor: zoom-in;
+      }
+
+      .shot-frame img {
+        display: block;
+        width: 100%;
+        height: auto;
+        transition: opacity 0.25s ease, transform 0.35s ease;
+      }
+
+      .shot-frame:hover img {
+        transform: scale(1.01);
+      }
+
+      .shot-caption {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 6px 2px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      /* Sections */
+      section {
+        padding: 72px 0;
+      }
+
+      .section-head {
+        text-align: center;
+        max-width: 680px;
+        margin: 0 auto 42px;
+      }
+
+      .section-head h2 {
+        margin: 14px 0 10px;
+        font-family: "Cormorant Garamond", Georgia, serif;
+        font-size: clamp(2.1rem, 4vw, 3.2rem);
+        font-weight: 600;
+        line-height: 1.08;
+      }
+
+      .section-head p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 15px;
+      }
+
+      /* Steps */
+      .os-tabs {
+        display: flex;
+        justify-content: center;
+        gap: 8px;
+        margin-bottom: 24px;
+      }
+
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+      }
+
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+      }
+
+      .card {
+        background: var(--bg-elev);
+        border: 1px solid var(--border);
+        border-radius: 22px;
+        padding: 24px;
+        backdrop-filter: blur(14px);
+      }
+
+      .step-num {
+        display: inline-flex;
+        width: 32px;
+        height: 32px;
+        align-items: center;
+        justify-content: center;
+        border-radius: 10px;
+        background: var(--accent-soft);
+        border: 1px solid var(--accent-border);
+        color: var(--accent);
+        font-family: "JetBrains Mono", monospace;
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .card h3 {
+        margin: 14px 0 6px;
+        font-size: 17px;
+        font-weight: 700;
+      }
+
+      .card p {
+        margin: 0;
+        font-size: 13.5px;
+        color: var(--muted);
+      }
+
+      pre.cmd {
+        margin: 12px 0 0;
+        padding: 12px 14px;
+        border-radius: 14px;
+        border: 1px solid var(--border);
+        background: rgba(0, 0, 0, 0.45);
+        color: #f3f1ea;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 12.5px;
+        overflow-x: auto;
+      }
+
+      [data-theme="day"] pre.cmd {
+        background: #13221c;
+        color: #eef6f2;
+      }
+
+      .note-box {
+        margin-top: 20px;
+        border-radius: 18px;
+        border: 1px solid var(--accent-border);
+        background: var(--accent-soft);
+        padding: 14px 18px;
+        font-size: 13px;
+        color: var(--text);
+        text-align: center;
+      }
+
+      /* Table */
+      .table-wrap {
+        overflow-x: auto;
+        background: var(--bg-elev);
+        border: 1px solid var(--border);
+        border-radius: 22px;
+        padding: 6px;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13.5px;
+      }
+
+      th,
+      td {
+        padding: 14px 18px;
+        text-align: left;
+        border-bottom: 1px solid var(--border);
+      }
+
+      tr:last-child td {
+        border-bottom: none;
+      }
+
+      th {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        color: var(--accent);
+      }
+
+      /* Privacy band */
+      .privacy-band {
+        background: var(--bg-elev);
+        border: 1px solid var(--border);
+        border-radius: 26px;
+        padding: 36px;
+        box-shadow: var(--shadow);
+      }
+
+      .privacy-grid {
+        margin-top: 24px;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      .privacy-item strong {
+        display: block;
+        font-size: 14px;
+        margin-bottom: 4px;
+      }
+
+      .privacy-item span {
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+
+      /* Footer */
+      footer {
+        border-top: 1px solid var(--border);
+        padding: 32px 0 48px;
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+
+      .footer-row {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+
+      /* Lightbox */
+      .lightbox {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        background: rgba(4, 6, 8, 0.92);
+        backdrop-filter: blur(12px);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        cursor: zoom-out;
+      }
+
+      .lightbox.open {
+        display: flex;
+      }
+
+      .lightbox img {
+        max-width: min(96vw, 1280px);
+        max-height: 90vh;
+        border-radius: 16px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+      }
+
+      @media (max-width: 900px) {
+        .grid-3,
+        .privacy-grid {
+          grid-template-columns: 1fr 1fr;
+        }
+        .nav-links {
+          display: none;
+        }
+      }
+
+      @media (max-width: 620px) {
+        .grid-3,
+        .grid-2,
+        .privacy-grid {
+          grid-template-columns: 1fr;
+        }
+        .hero {
+          padding-top: 48px;
+        }
+        .privacy-band {
+          padding: 24px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="backdrop"></div>
+
+    <header>
+      <div class="container nav">
+        <a href="#top" class="brand">
+          <span class="brand-mark">S</span>
+          <span>IIUM Sanctuary</span>
+        </a>
+        <div class="nav-links">
+          <a href="#preview">Preview</a>
+          <a href="#quickstart">Quick Start</a>
+          <a href="#features">Features</a>
+          <a href="#addons">Add-Ons</a>
+          <a href="#privacy">Privacy</a>
+        </div>
+        <button id="themeToggle" class="theme-btn" type="button" aria-label="Toggle theme">
+          <span id="themeIcon">☀</span>
+          <span id="themeLabel">Day Marble</span>
+        </button>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <div class="container">
+          <span class="eyebrow"><span class="dot"></span> Open-Source · 100% Local · Zero API Keys</span>
+          <h1>Your calm <em>academic command center</em> for IIUM.</h1>
+          <p class="lead">
+            Every <strong>i-Ta'LeEm</strong> course, PDF, assignment, and announcement, your
+            <strong>i-Ma'luum</strong> exam boarding passes and CAM, plus optional read-only
+            <strong>WhatsApp</strong>, <strong>Telegram</strong>, and <strong>NotebookLM</strong>
+            study tools — running privately on your own laptop.
+          </p>
+
+          <div class="cta-row">
+            <a
+              class="btn btn-primary"
+              href="https://github.com/syaheem/iium-sanctuary/archive/refs/heads/main.zip"
+            >
+              ↓ Download ZIP (Windows / Mac / Linux)
+            </a>
+            <a
+              class="btn btn-secondary"
+              href="https://github.com/syaheem/iium-sanctuary"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              View Source on GitHub →
+            </a>
+          </div>
+
+          <div class="pill-row">
+            <span class="mini-pill">No coding required</span>
+            <span class="mini-pill">No cloud servers</span>
+            <span class="mini-pill">OS Keyring password safety</span>
+            <span class="mini-pill">Built-in Demo Mode</span>
+          </div>
+
+          <div id="preview" class="showcase">
+            <div class="tab-bar">
+              <button class="tab-btn active" type="button" data-shot="overview">
+                Overview Dashboard
+              </button>
+              <button class="tab-btn" type="button" data-shot="exams">
+                Final Exam Boarding Passes
+              </button>
+              <button class="tab-btn" type="button" data-shot="setup">
+                1-Click Setup &amp; Sync
+              </button>
+            </div>
+            <div class="shot-frame" id="shotFrame" title="Click to enlarge">
+              <img
+                id="shotImg"
+                src="./screenshots/overview-dark.png"
+                alt="IIUM Sanctuary Overview Dashboard"
+              />
+            </div>
+            <div class="shot-caption">
+              <span id="shotCaption">
+                Unified Overview: urgent assignments, CAM &amp; grades rings, course files, and announcements.
+              </span>
+              <span>Click image to enlarge</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="quickstart">
+        <div class="container">
+          <div class="section-head">
+            <span class="eyebrow">Quick Start</span>
+            <h2>Up and running in 3 simple steps</h2>
+            <p>
+              Starts in Demo Mode with fictional sample data so you can explore instantly before
+              connecting your IIUM account.
+            </p>
+          </div>
+
+          <div class="os-tabs">
+            <button class="tab-btn active" type="button" data-os="windows">Windows</button>
+            <button class="tab-btn" type="button" data-os="unix">macOS / Linux</button>
+          </div>
+
+          <div id="osWindows" class="grid-3">
+            <div class="card">
+              <span class="step-num">01</span>
+              <h3>Download the ZIP</h3>
+              <p>
+                Click the <strong>Download ZIP</strong> button above (or GitHub's green
+                <code>&lt;&gt; Code</code> menu → <code>Download ZIP</code>).
+              </p>
+            </div>
+            <div class="card">
+              <span class="step-num">02</span>
+              <h3>Unzip Anywhere</h3>
+              <p>
+                Extract the folder to your <code>Desktop</code> or <code>Documents</code>. No
+                developer tools or AI IDE required.
+              </p>
+            </div>
+            <div class="card">
+              <span class="step-num">03</span>
+              <h3>Double-click START_HERE.bat</h3>
+              <p>
+                First run sets everything up automatically and opens your dashboard at
+                <code>http://127.0.0.1:8765</code>.
+              </p>
+            </div>
+          </div>
+
+          <div id="osUnix" class="grid-2" style="display: none">
+            <div class="card">
+              <span class="step-num">01</span>
+              <h3>Download &amp; Unzip</h3>
+              <p>
+                Download the ZIP archive from GitHub and extract it into your preferred folder.
+              </p>
+            </div>
+            <div class="card">
+              <span class="step-num">02</span>
+              <h3>Run the Launcher</h3>
+              <p>Open a terminal inside the extracted folder and run:</p>
+              <pre class="cmd">chmod +x start.sh
+./start.sh</pre>
+            </div>
+          </div>
+
+          <div class="note-box">
+            <strong>Python tip:</strong> If Windows says Python isn't installed yet, grab it once
+            from <a href="https://www.python.org/downloads/" target="_blank" rel="noopener noreferrer" style="color: var(--accent); font-weight: 600;">python.org/downloads</a> and tick
+            <strong>"Add Python to PATH"</strong> at the bottom of the installer.
+          </div>
+        </div>
+      </section>
+
+      <section id="features">
+        <div class="container">
+          <div class="section-head">
+            <span class="eyebrow">Features</span>
+            <h2>Built for how IIUM students actually study</h2>
+            <p>Fast, tactile, and uncluttered — everything in one local dashboard.</p>
+          </div>
+
+          <div class="grid-3">
+            <div class="card">
+              <h3>Exam Boarding Passes</h3>
+              <p>
+                Verified hall, date, time, live countdown, and oversized seat-number stubs pulled
+                from your i-Ma'luum timetable.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Grades &amp; CAM Rings</h3>
+              <p>
+                Official i-Ma'luum Carry Marks separated cleanly from classroom exercises and
+                attendance with animated progress rings.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Inline PDF Course Vault</h3>
+              <p>
+                Every slide, PDF, and document organized by course &amp; category with instant
+                built-in preview and full-text search.
+              </p>
+            </div>
+            <div class="card">
+              <h3>1-Click Portal Sync</h3>
+              <p>
+                Sign in normally via IIUM CAS + Google Authenticator in a clean browser window.
+                i-Ma'luum passwords stay strictly in OS Credential Manager.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Universal Ctrl + K Palette</h3>
+              <p>
+                Jump directly to any course, exam seat, PDF, assignment, or shared class link in
+                milliseconds without hunting through tabs.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Day &amp; Night Sanctuary</h3>
+              <p>
+                Switch between Midnight Observatory &amp; Gold and Sunlit Marble &amp; Emerald, with
+                optional focus audio and motion controls.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="addons">
+        <div class="container">
+          <div class="section-head">
+            <span class="eyebrow">Optional Add-Ons</span>
+            <h2>Connect only what you need</h2>
+            <p>Skip any module you don't use — everything works cleanly from Setup &amp; Sync.</p>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Module</th>
+                  <th>What It Does</th>
+                  <th>Requirement</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>WhatsApp Groups</strong></td>
+                  <td>
+                    Strictly read-only listener for academic groups you explicitly whitelist. Drops
+                    personal DMs in memory and never sends messages.
+                  </td>
+                  <td>Node.js LTS</td>
+                </tr>
+                <tr>
+                  <td><strong>Telegram Reader</strong></td>
+                  <td>
+                    Strictly read-only sync for selected academic channels and course groups.
+                  </td>
+                  <td>Free <code>my.telegram.org</code> API ID &amp; hash</td>
+                </tr>
+                <tr>
+                  <td><strong>NotebookLM Studio</strong></td>
+                  <td>
+                    Embeds course notebooks, quizzes, flashcards, and grounded chat right inside the
+                    dashboard.
+                  </td>
+                  <td><code>notebooklm-mcp-cli</code> + <code>nlm login</code></td>
+                </tr>
+                <tr>
+                  <td><strong>Daily 7:00 AM Sync</strong></td>
+                  <td>
+                    Optional Windows Task Scheduler script to refresh portals silently every morning.
+                  </td>
+                  <td><code>.\scripts\install_daily_sync.ps1</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="privacy">
+        <div class="container">
+          <div class="privacy-band">
+            <span class="eyebrow">Privacy &amp; Security</span>
+            <h2 class="serif" style="margin: 14px 0 6px; font-size: clamp(2rem, 3.6vw, 2.8rem); font-weight: 600;">
+              Your student data never leaves your laptop.
+            </h2>
+            <p style="margin: 0; color: var(--muted); max-width: 680px; font-size: 14.5px;">
+              IIUM Sanctuary runs locally with zero telemetry, zero remote servers, and zero
+              third-party analytics.
+            </p>
+            <div class="privacy-grid">
+              <div class="privacy-item">
+                <strong>100% Local Vault</strong>
+                <span>Courses, PDFs, notes, and cookies stay inside your local <code>data/</code> folder.</span>
+              </div>
+              <div class="privacy-item">
+                <strong>OS Keyring Security</strong>
+                <span>i-Ma'luum credentials are stored only via Windows Credential Manager / Keychain.</span>
+              </div>
+              <div class="privacy-item">
+                <strong>Read-Only Chat Sync</strong>
+                <span>Zero send, reply, or mark-as-read code paths in WhatsApp &amp; Telegram listeners.</span>
+              </div>
+              <div class="privacy-item">
+                <strong>MIT Open Source</strong>
+                <span>Inspect every line on GitHub. Strict <code>.gitignore</code> keeps local files private.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container footer-row">
+        <div>
+          <strong>IIUM Sanctuary</strong> · Open-source under the MIT License
+        </div>
+        <div>
+          Unofficial student-built project, not affiliated with or endorsed by IIUM.
+        </div>
+      </div>
+    </footer>
+
+    <div class="lightbox" id="lightbox" aria-hidden="true">
+      <img id="lightboxImg" src="./screenshots/overview-dark.png" alt="Enlarged preview" />
+    </div>
+
+    <script>
+      const root = document.documentElement;
+      const themeToggle = document.getElementById("themeToggle");
+      const themeIcon = document.getElementById("themeIcon");
+      const themeLabel = document.getElementById("themeLabel");
+
+      function applyTheme(mode) {
+        root.setAttribute("data-theme", mode);
+        if (mode === "day") {
+          themeIcon.textContent = "☾";
+          themeLabel.textContent = "Night Observatory";
+        } else {
+          themeIcon.textContent = "☀";
+          themeLabel.textContent = "Day Marble";
+        }
+        try {
+          localStorage.setItem("iium_site_theme", mode);
+        } catch {}
+      }
+
+      const savedTheme = (() => {
+        try {
+          return localStorage.getItem("iium_site_theme");
+        } catch {
+          return null;
+        }
+      })();
+      applyTheme(savedTheme === "day" ? "day" : "night");
+
+      themeToggle.addEventListener("click", () => {
+        const next = root.getAttribute("data-theme") === "day" ? "night" : "day";
+        applyTheme(next);
+      });
+
+      // Screenshot tabs
+      const shots = {
+        overview: {
+          src: "./screenshots/overview-dark.png",
+          alt: "IIUM Sanctuary Overview Dashboard",
+          caption:
+            "Unified Overview: urgent assignments, CAM & grades rings, course files, and announcements.",
+        },
+        exams: {
+          src: "./screenshots/exams-dark.png",
+          alt: "IIUM Sanctuary Final Examination Timeline",
+          caption:
+            "Final Exam Boarding Passes: verified hall, date, time, countdown, and seat-number stubs.",
+        },
+        setup: {
+          src: "./screenshots/setup-dark.png",
+          alt: "IIUM Sanctuary Setup & Sync Center",
+          caption:
+            "Zero-Terminal Setup & Sync: 1-click i-Ta'LeEm sign-in, OS-keyring i-Ma'luum sync, and optional add-ons.",
+        },
+      };
+
+      const shotImg = document.getElementById("shotImg");
+      const shotCaption = document.getElementById("shotCaption");
+      const lightbox = document.getElementById("lightbox");
+      const lightboxImg = document.getElementById("lightboxImg");
+
+      document.querySelectorAll("[data-shot]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-shot]").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          const item = shots[btn.dataset.shot];
+          if (!item) return;
+          shotImg.src = item.src;
+          shotImg.alt = item.alt;
+          lightboxImg.src = item.src;
+          shotCaption.textContent = item.caption;
+        });
+      });
+
+      document.getElementById("shotFrame").addEventListener("click", () => {
+        lightboxImg.src = shotImg.src;
+        lightbox.classList.add("open");
+        lightbox.setAttribute("aria-hidden", "false");
+      });
+
+      lightbox.addEventListener("click", () => {
+        lightbox.classList.remove("open");
+        lightbox.setAttribute("aria-hidden", "true");
+      });
+
+      // OS quickstart tabs
+      const osWindows = document.getElementById("osWindows");
+      const osUnix = document.getElementById("osUnix");
+      document.querySelectorAll("[data-os]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-os]").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          const isWin = btn.dataset.os === "windows";
+          osWindows.style.display = isWin ? "grid" : "none";
+          osUnix.style.display = isWin ? "none" : "grid";
+        });
+      });
+    </script>
+  </body>
+</html>

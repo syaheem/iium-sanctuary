@@ -2,6 +2,8 @@
 
 > A calm, **100% local**, zero-API academic command center for **International Islamic University Malaysia (IIUM)** students.  
 > **No coding skills, no paid API keys, no cloud servers, and no AI IDE required.**
+>
+> **Website:** [syaheem.github.io/iium-sanctuary](https://syaheem.github.io/iium-sanctuary/) · **Download:** [Latest ZIP](https://github.com/syaheem/iium-sanctuary/archive/refs/heads/main.zip)
 
 All your **i-Ta'LeEm** courses/PDFs/assignments/announcements, **i-Ma'luum** exam seats/CAM, and optional **WhatsApp**, **Telegram**, and **Google NotebookLM** study tools — organized in one fast, beautiful dashboard right on your own laptop.
 
