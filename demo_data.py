@@ -198,6 +198,24 @@ def build_demo_payload() -> dict[str, Any]:
             "INFO2101": {"id": "", "title": "INFO 2101 — Database Systems", "url": "https://notebooklm.google.com/", "style": "Visual ER diagrams & SQL practice"},
             "MATH1302": {"id": "", "title": "MATH 1302 — Discrete Structures", "url": "https://notebooklm.google.com/", "style": "Step-by-step worked proofs"},
         },
+        "briefingDigests": [
+            {
+                "filename": "demo_briefing_week13.md",
+                "title": "Daily IIUM Briefing — Week 13 (Demo)",
+                "date": iso(0, 7, 0)[:16].replace("T", " "),
+                "content": (
+                    "# Daily IIUM Briefing — Week 13 (Demo)\n"
+                    "**Semester:** 2026/2027-1 | **Week:** 13\n\n"
+                    "## 1. New Since Yesterday\n"
+                    "- **WhatsApp (`CSCI 2304 Project Group`):** Slides draft is ready in Drive — team rehearsal tonight at 9 PM.\n"
+                    "- **Telegram (`INFO 2101 Section 1`):** Tomorrow's lecture replaced with project consultation on Google Meet.\n\n"
+                    "## 2. Action Checklist\n"
+                    "- [ ] Review final exam seat numbers on i-Ma'luum.\n"
+                    "- [ ] Practice matrix diagonalization (Question 4) for MATH 1302.\n"
+                    "- [ ] Submit CSCI 2304 final report draft before the deadline.\n"
+                ),
+            }
+        ],
         "sources": {
             "courses": ["CSCI2304", "INFO2101", "MATH1302", "UNGS1301", "LM2020", "CCUB1061"],
             "whatsappGroups": ["CSCI 2304 Project Group", "MATH 1302 Study Circle"],

@@ -471,10 +471,17 @@ def build_payload(data_dir: pathlib.Path) -> dict[str, Any]:
 
     digests_dir = data_dir / "digests"
     digests = (
-        sorted(p.name for p in digests_dir.iterdir() if p.is_file())
+        sorted((p.name for p in digests_dir.iterdir() if p.is_file()), reverse=True)
         if digests_dir.exists()
         else []
     )
+    briefing_digests = []
+    for name in digests[:5]:
+        if name.lower().endswith(".md"):
+            briefing_digests.append({
+                "filename": name,
+                "content": read_text(digests_dir / name),
+            })
 
     assignments = []
     for a in italeem.get("assignments") or []:
@@ -541,6 +548,7 @@ def build_payload(data_dir: pathlib.Path) -> dict[str, Any]:
         "courseFiles": course_files,
         "messages": messages,
         "links": extract_shared_links(messages, announcements, data_dir=data_dir),
+        "briefingDigests": briefing_digests,
         "notebooks": read_json(data_dir / "notebooklm_map.json", {}),
         "sources": {
             "courses": sources.get("courses") or [],
@@ -1329,15 +1337,16 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         </div>
 
         <div class="flex items-center gap-2.5">
-          <!-- Wide Quick Filter / Command Palette Trigger -->
-          <div class="relative flex items-center">
+          <!-- Wide Universal Search Bar + Live Dropdown + Command Palette Trigger -->
+          <div id="globalSearchWrap" class="relative flex items-center">
             <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] absolute left-3 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
             </svg>
-            <input id="globalSearch" type="search" placeholder="Search tab or jump..."
-                   class="w-36 sm:w-64 md:w-72 pl-9 pr-14 py-1.5 text-xs rounded-xl bg-[var(--card-solid)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/35 transition" />
+            <input id="globalSearch" type="search" autocomplete="off" placeholder="Search files, briefings, links, exams..."
+                   class="w-40 sm:w-72 md:w-80 pl-9 pr-14 py-1.5 text-xs rounded-xl bg-[var(--card-solid)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/35 transition" />
             <button id="openCmdBtn" type="button" title="Open Command Palette (Ctrl+K)"
                     class="absolute right-1.5 px-1.5 py-0.5 text-[10px] font-mono rounded-md bg-[var(--secondary)] text-[var(--muted-foreground)] border border-[var(--border)] hover:text-[var(--foreground)] cursor-pointer transition">Ctrl K</button>
+            <div id="globalSearchDrop" class="hidden absolute right-0 top-[calc(100%+8px)] w-[min(600px,92vw)] max-h-[68vh] overflow-y-auto rounded-2xl surface-card border border-[var(--border)] shadow-2xl p-2 space-y-1 z-50"></div>
           </div>
 
           <!-- 1-Click Sync Now Button -->
@@ -1486,6 +1495,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     const ICONS = {
       overview: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>`,
+      briefing: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>`,
       exams: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>`,
       grades: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>`,
       assignments: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>`,
@@ -1707,7 +1717,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         </div>`;
     };
 
-    const VALID_TABS = new Set(["overview", "exams", "grades", "assignments", "announcements", "files", "messages", "links", "notebooks", "sources"]);
+    const VALID_TABS = new Set(["overview", "briefing", "exams", "grades", "assignments", "announcements", "files", "messages", "links", "notebooks", "sources"]);
     const initialHashTab = String(window.location.hash || "").replace(/^#/, "").trim().toLowerCase();
     let activeTab = VALID_TABS.has(initialHashTab) ? initialHashTab : "overview";
     let searchQuery = "";
@@ -1733,8 +1743,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     const nlmStudioLoading = {};
 
     function getTabs() {
+      const pendingAssign = (DATA.assignments || []).filter(a => !a.submitted).length;
       return [
         { id: "overview", label: "Overview", count: null },
+        { id: "briefing", label: "Daily Briefing", count: pendingAssign || null },
         { id: "exams", label: "Exams", count: (DATA.exams || []).length },
         { id: "grades", label: "Grades & CAM", count: (DATA.grades || []).length + (DATA.cam || []).length },
         { id: "assignments", label: "Assignments", count: (DATA.assignments || []).length },
@@ -1791,7 +1803,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       const all = getTabs();
       const byId = Object.fromEntries(all.map(t => [t.id, t]));
       const groups = [
-        { label: "Command", ids: ["overview", "exams", "grades", "assignments"] },
+        { label: "Command", ids: ["overview", "briefing", "exams", "grades", "assignments"] },
         { label: "Knowledge", ids: ["announcements", "files", "messages", "links"] },
         { label: "Intelligence", ids: ["notebooks", "sources"] },
       ];
@@ -2028,6 +2040,252 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       const norm = String(curCourse || "GENERAL").replace(/\s+/g, "").toUpperCase() || "GENERAL";
       const opts = getAllKnownCourseCodes().map(c => `<option value="${esc(c)}"${c === norm ? " selected" : ""}>${c === "GENERAL" ? "General / Shared" : esc(c)}</option>`).join("");
       return `<select data-assign-link-course="${esc(url)}" title="Assign link to a course" class="px-1.5 py-1 text-[10px] font-mono rounded-lg border border-[var(--border)] bg-[var(--card-solid)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)] cursor-pointer max-w-[116px]">${opts}</select>`;
+    }
+
+    function renderBriefing() {
+      const now = Date.now();
+      const dayMs = 86400 * 1000;
+      const allAssign = DATA.assignments || [];
+      const pending = allAssign.filter(a => !a.submitted);
+      const msgs = DATA.messages || [];
+      const recentMsgs = msgs.filter(m => {
+        const d = m.ts ? new Date(m.ts).getTime() : NaN;
+        return Number.isFinite(d) && (now - d) <= 2 * dayMs;
+      }).slice(0, 6);
+      const recentAnn = (DATA.announcements || []).slice(0, 4);
+      const recentFiles = (DATA.courseFiles || []).slice(0, 5);
+      const scheduled = getScheduledExamsSorted();
+      const upcomingExams = scheduled.filter(e => e._days !== null && e._days >= 0);
+      const exams14d = upcomingExams.filter(e => e._days <= 14);
+      const examsToShow = exams14d.length ? exams14d : upcomingExams.slice(0, 5);
+      const camRows = DATA.cam || [];
+      const gradedRows = (DATA.grades || []).filter(g => g.grade && g.grade !== "-" && g.pct && g.pct !== "-").slice(0, 8);
+      const notes = String(DATA.overview?.myNotes || "").trim();
+      const last = DATA.overview?.lastSync || {};
+      const savedDigests = DATA.briefingDigests || [];
+
+      const actionItems = [];
+      pending.slice(0, 4).forEach(a => {
+        actionItems.push({
+          text: `${a.course ? a.course + " — " : ""}${a.name}`,
+          meta: a.due ? `Due ${a.due}` : (a.status || "Pending"),
+          tone: "warning",
+          url: a.url || "",
+        });
+      });
+      if (upcomingExams[0]) {
+        const nx = upcomingExams[0];
+        actionItems.push({
+          text: `Revise for ${nx.code} (${nx.name})`,
+          meta: `Exam ${nx.date}${nx._days !== null ? ` · in ${nx._days}d` : ""}`,
+          tone: "primary",
+          jump: "exams",
+        });
+      }
+      if (!last.italeem_browser && !DATA.overview?.italeemCapturedAt) {
+        actionItems.push({ text: "Connect i-Ta'LeEm to pull live courses & PDFs", meta: "Setup & Sync", tone: "muted", jump: "sources" });
+      }
+      if (!last.imaluum && !DATA.overview?.imaluumCapturedAt) {
+        actionItems.push({ text: "Connect i-Ma'luum for official exams & CAM", meta: "Setup & Sync", tone: "muted", jump: "sources" });
+      }
+
+      const healthItems = [
+        { label: "i-Ta'LeEm", ts: last.italeem_browser || DATA.overview?.italeemCapturedAt || "" },
+        { label: "i-Ma'luum", ts: last.imaluum || DATA.overview?.imaluumCapturedAt || "" },
+        { label: "WhatsApp", ts: last.whatsapp || (msgs.find(m => m.source === "whatsapp")?.ts || "") },
+        { label: "Telegram", ts: last.telegram || (msgs.find(m => m.source === "telegram")?.ts || "") },
+      ];
+
+      return `
+        <div class="space-y-5 reveal">
+          ${editorialBanner({
+            eyebrow: "30-Second Daily Scan · Live Local Summary",
+            title: `Daily <span class="italic font-normal text-[var(--primary)]">Briefing</span>`,
+            subtitle: `${DATA.overview.semester} · Week ${DATA.overview.week} — unified snapshot of new updates, urgent tasks, upcoming exams, carry marks, and source health.`,
+            stats: [
+              { label: "Pending", value: pending.length, color: pending.length ? "var(--warning)" : "var(--success)" },
+              { label: "Exams ≤14d", value: exams14d.length },
+              { label: "Msgs 48h", value: recentMsgs.length },
+              { label: "Digests", value: savedDigests.length },
+            ],
+            rightHtml: `<button type="button" data-jump="overview" class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card-solid)] hover:border-[var(--primary)] text-xs font-semibold cursor-pointer transition">Open Overview</button>`,
+          })}
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 reveal">
+            <!-- 1. New Since Yesterday -->
+            <section class="surface-card rounded-2xl p-5 space-y-3" style="border-left:4px solid var(--primary);">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-display text-base font-semibold">1. New Since Yesterday</h3>
+                <span class="text-[10px] font-mono text-[var(--muted-foreground)]">${recentMsgs.length} msg · ${recentAnn.length} ann</span>
+              </div>
+              ${recentMsgs.length ? `
+                <div class="space-y-2">
+                  <div class="text-[10px] font-mono uppercase tracking-wider text-[var(--muted-foreground)]">Recent Chat Updates (48h)</div>
+                  ${recentMsgs.map(m => `
+                    <div class="p-2.5 rounded-xl bg-[var(--card-solid)]/80 border border-[var(--border)] space-y-0.5">
+                      <div class="flex items-center justify-between gap-2 text-[10px] font-mono">
+                        <span class="font-semibold uppercase text-[var(--accent)]">${esc(m.source || "chat")} · ${esc(m.chat_name || "")}</span>
+                        <span class="text-[var(--muted-foreground)]">${esc(fmtDateTime(m.ts))}</span>
+                      </div>
+                      <div class="text-xs text-[var(--foreground)]/90 leading-snug line-clamp-2">${esc(m.text || "")}</div>
+                    </div>
+                  `).join("")}
+                </div>
+              ` : `<div class="text-xs text-[var(--muted-foreground)]">No new WhatsApp or Telegram messages in the last 48 hours.</div>`}
+
+              ${recentAnn.length ? `
+                <div class="space-y-1.5 pt-1">
+                  <div class="text-[10px] font-mono uppercase tracking-wider text-[var(--muted-foreground)]">Latest Announcements</div>
+                  ${recentAnn.map(a => `
+                    <div class="flex items-center justify-between gap-2 text-xs">
+                      <span class="truncate"><span class="font-mono text-[10px] font-semibold mr-1.5">${esc(a.course || "")}</span>${esc(a.title || "")}</span>
+                      <span class="text-[10px] font-mono text-[var(--muted-foreground)] shrink-0">${esc(a.date || "")}</span>
+                    </div>
+                  `).join("")}
+                </div>
+              ` : ""}
+
+              ${notes ? `
+                <div class="pt-2 border-t border-[var(--border)]">
+                  <div class="text-[10px] font-mono uppercase tracking-wider text-[var(--muted-foreground)] mb-1">Personal Notes (my_notes.md)</div>
+                  <pre class="text-[11px] whitespace-pre-wrap font-sans text-[var(--foreground)]/85 leading-relaxed max-h-24 overflow-y-auto">${esc(notes)}</pre>
+                </div>
+              ` : ""}
+            </section>
+
+            <!-- 2. Urgent / Pending Tasks -->
+            <section class="surface-card rounded-2xl p-5 space-y-3" style="border-left:4px solid var(--warning);">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-display text-base font-semibold">2. Urgent &amp; Pending Tasks</h3>
+                <button type="button" data-jump="assignments" class="text-[11px] font-mono text-[var(--primary)] hover:underline cursor-pointer">View all &rarr;</button>
+              </div>
+              ${pending.length ? `
+                <div class="space-y-2 max-h-72 overflow-y-auto pr-1">
+                  ${pending.slice(0, 8).map(a => `
+                    <div class="p-2.5 rounded-xl bg-[var(--card-solid)]/80 border border-[var(--border)] flex items-start justify-between gap-2">
+                      <div class="min-w-0 space-y-0.5">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          ${a.course ? coursePill(a.course) : ""}
+                          <span class="text-xs font-medium">${esc(a.name)}</span>
+                        </div>
+                        <div class="text-[10px] font-mono text-[var(--muted-foreground)]">${esc(a.due ? `Due: ${a.due}` : a.status)}</div>
+                      </div>
+                      ${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg border border-[var(--border)] text-[10px] font-mono hover:border-[var(--primary)] shrink-0">Open</a>` : ""}
+                    </div>
+                  `).join("")}
+                </div>
+              ` : `<div class="text-xs text-[var(--success)] font-medium">All tracked assignments are submitted!</div>`}
+            </section>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 reveal">
+            <!-- 3. Upcoming (Next 14 Days & Exams) -->
+            <section class="surface-card rounded-2xl p-5 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-display text-base font-semibold">3. Upcoming Exams &amp; Milestones</h3>
+                <button type="button" data-jump="exams" class="text-[11px] font-mono text-[var(--primary)] hover:underline cursor-pointer">Exam passes &rarr;</button>
+              </div>
+              ${examsToShow.length ? `
+                <div class="space-y-2">
+                  ${examsToShow.map(e => `
+                    <div class="p-2.5 rounded-xl bg-[var(--card-solid)]/80 border border-[var(--border)] flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">${coursePill(e.code)}<span class="text-xs font-medium truncate">${esc(e.name)}</span></div>
+                        <div class="text-[10px] font-mono text-[var(--muted-foreground)] mt-0.5">${esc(e.date)} · ${esc(e.time || "")} · ${esc(e.venue || "")}${e.seat ? ` · Seat ${esc(e.seat)}` : ""}</div>
+                      </div>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold gold-badge shrink-0">${e._days !== null ? (e._days === 0 ? "Today" : `${e._days}d`) : "TBD"}</span>
+                    </div>
+                  `).join("")}
+                </div>
+              ` : `<div class="text-xs text-[var(--muted-foreground)]">No scheduled final exams found yet.</div>`}
+              ${recentFiles.length ? `
+                <div class="pt-2 border-t border-[var(--border)] space-y-1">
+                  <div class="text-[10px] font-mono uppercase tracking-wider text-[var(--muted-foreground)]">Recent Course Files</div>
+                  ${recentFiles.slice(0, 3).map(f => `
+                    <div class="flex items-center justify-between gap-2 text-xs">
+                      <span class="truncate">${esc(f.course_code || "")} · ${esc(f.filename || f.name || "")}</span>
+                      <span class="text-[10px] font-mono text-[var(--muted-foreground)] shrink-0">${esc(f.category || "")}</span>
+                    </div>
+                  `).join("")}
+                </div>
+              ` : ""}
+            </section>
+
+            <!-- 4. Action Checklist -->
+            <section class="surface-card rounded-2xl p-5 space-y-3" style="border-left:4px solid var(--accent);">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-display text-base font-semibold">4. Action Checklist</h3>
+                <span class="text-[10px] font-mono text-[var(--muted-foreground)]">${actionItems.length} item(s)</span>
+              </div>
+              <div class="space-y-2">
+                ${actionItems.map(it => `
+                  <div class="p-2.5 rounded-xl bg-[var(--card-solid)]/80 border border-[var(--border)] flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="text-xs font-medium">${esc(it.text)}</div>
+                      <div class="text-[10px] font-mono text-[var(--muted-foreground)]">${esc(it.meta)}</div>
+                    </div>
+                    ${it.jump
+                      ? `<button type="button" data-jump="${esc(it.jump)}" class="px-2 py-1 rounded-lg border border-[var(--border)] text-[10px] font-mono hover:border-[var(--primary)] cursor-pointer shrink-0">Open</button>`
+                      : (it.url ? `<a href="${esc(it.url)}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg border border-[var(--border)] text-[10px] font-mono hover:border-[var(--primary)] shrink-0">Open</a>` : "")}
+                  </div>
+                `).join("") || `<div class="text-xs text-[var(--success)]">Nothing urgent right now.</div>`}
+              </div>
+            </section>
+          </div>
+
+          <!-- 5. Carry Marks & Grades Snapshot -->
+          <section class="surface-card rounded-2xl p-5 space-y-3 reveal">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-display text-base font-semibold">5. Carry Marks &amp; Grades Snapshot</h3>
+              <button type="button" data-jump="grades" class="text-[11px] font-mono text-[var(--primary)] hover:underline cursor-pointer">Full breakdown &rarr;</button>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div class="space-y-1.5">
+                <div class="text-[10px] font-mono uppercase tracking-wider text-[var(--muted-foreground)]">i-Ma'luum Official CAM</div>
+                ${camRows.length ? camRows.map(c => `
+                  <div class="p-2.5 rounded-xl bg-[var(--card-solid)]/80 border border-[var(--border)] flex items-center justify-between gap-2 text-xs">
+                    <span class="truncate"><span class="font-mono font-semibold mr-1.5">${esc(c.code || "")}</span>${esc(c.course || c.title || "")}</span>
+                    <span class="font-mono font-semibold shrink-0">${esc(c.score || c.actual || "-")}</span>
+                  </div>
+                `).join("") : `<div class="text-xs text-[var(--muted-foreground)]">No official CAM rows posted on i-Ma'luum yet.</div>`}
+              </div>
+              <div class="space-y-1.5">
+                <div class="text-[10px] font-mono uppercase tracking-wider text-[var(--muted-foreground)]">i-Ta'LeEm Graded Items</div>
+                ${gradedRows.length ? gradedRows.map(g => `
+                  <div class="p-2.5 rounded-xl bg-[var(--card-solid)]/80 border border-[var(--border)] flex items-center justify-between gap-2 text-xs">
+                    <span class="truncate"><span class="font-mono text-[10px] font-semibold mr-1.5">${esc(g.course || "")}</span>${esc(g.item || "")}</span>
+                    <span class="font-mono font-semibold shrink-0">${esc(g.grade)} (${esc(g.pct)})</span>
+                  </div>
+                `).join("") : `<div class="text-xs text-[var(--muted-foreground)]">No graded i-Ta'LeEm items yet.</div>`}
+              </div>
+            </div>
+          </section>
+
+          <!-- 6. Source Health -->
+          <section class="surface-card rounded-2xl p-4 reveal">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="text-xs font-semibold">6. Source Health</div>
+              <div class="flex flex-wrap gap-2">
+                ${healthItems.map(h => `
+                  <span class="px-2.5 py-1 rounded-full text-[10px] font-mono border ${h.ts ? "emerald-badge" : "bg-[var(--secondary)] text-[var(--muted-foreground)] border-[var(--border)]"}">
+                    ${esc(h.label)}: ${h.ts ? esc(fmtDateTime(h.ts)) : "Not synced"}
+                  </span>
+                `).join("")}
+              </div>
+            </div>
+          </section>
+
+          ${savedDigests.length ? `
+            <section class="surface-card rounded-2xl p-5 space-y-2.5 reveal">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-display text-base font-semibold">Saved Briefing Archive</h3>
+                <span class="text-[10px] font-mono text-[var(--muted-foreground)]">${esc(savedDigests[0].filename)}</span>
+              </div>
+              <pre class="text-xs whitespace-pre-wrap leading-relaxed text-[var(--foreground)]/90 font-sans max-h-96 overflow-y-auto p-3 rounded-xl bg-[var(--card-solid)] border border-[var(--border)]">${esc(savedDigests[0].content)}</pre>
+            </section>
+          ` : ""}
+        </div>
+      `;
     }
 
     function renderOverview() {
@@ -4032,6 +4290,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         panel.classList.add("panel-enter");
       }
       if (activeTab === "overview") panel.innerHTML = renderOverview();
+      else if (activeTab === "briefing") panel.innerHTML = renderBriefing();
       else if (activeTab === "exams") panel.innerHTML = renderExams();
       else if (activeTab === "grades") panel.innerHTML = renderGrades();
       else if (activeTab === "assignments") panel.innerHTML = renderAssignments();
@@ -4286,9 +4545,14 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       bindCursorGlowAndReveal(instantReveal);
     }
 
-    // Universal Ctrl+K Command Palette
+    // Universal Ctrl+K Command Palette & Live Top-Bar Search Dropdown
     let cmdItems = [];
     let cmdIndex = 0;
+    let globalDropItems = [];
+
+    function closeGlobalDrop() {
+      document.getElementById("globalSearchDrop")?.classList.add("hidden");
+    }
 
     function buildCmdCatalog() {
       const items = [];
@@ -4300,6 +4564,18 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       });
       (DATA.exams || []).forEach(e => {
         items.push({ kind: "EXAM", title: `${e.code} — ${e.name}`, sub: `${e.date} · ${e.venue} (Seat ${e.seat})`, run: () => switchTab("exams") });
+      });
+      (DATA.assignments || []).forEach(a => {
+        items.push({ kind: "TASK", title: a.name || "Assignment", sub: `${a.course || ""} · Due ${a.due || "TBA"}`, run: () => switchTab("assignments") });
+      });
+      (DATA.briefingDigests || []).forEach(d => {
+        items.push({ kind: "BRIEF", title: d.filename || "Daily Briefing", sub: "Saved daily digest", text: d.content || "", run: () => switchTab("briefing") });
+      });
+      (DATA.announcements || []).forEach(a => {
+        items.push({ kind: "NEWS", title: a.title || "Announcement", sub: `${a.course || ""} · ${a.date || ""}`, text: a.body || "", run: () => switchTab("announcements") });
+      });
+      (DATA.messages || []).forEach(m => {
+        items.push({ kind: String(m.source || "MSG").toUpperCase().slice(0, 4), title: `${m.chat_name || "Chat"} · ${m.sender || ""}`, sub: m.ts || "", text: m.text || "", run: () => switchTab("messages") });
       });
       (DATA.courseFiles || []).forEach(f => {
         const nice = prettyFileName(f.filename, f.course_code);
@@ -4313,25 +4589,23 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         });
       });
       (DATA.links || []).forEach(l => {
-        items.push({ kind: "LINK", title: l.label || l.url, sub: `${l.course || "GENERAL"} · ${l.group}`, run: () => window.open(l.url, "_blank", "noopener") });
+        items.push({ kind: "LINK", title: l.label || l.url, sub: `${l.course || "GENERAL"} · ${l.group}`, text: l.context || l.url, run: () => window.open(l.url, "_blank", "noopener") });
       });
       return items;
     }
 
-    function renderCmdResults() {
-      const q = (document.getElementById("cmdInput")?.value || "").trim().toLowerCase();
+    function renderUniversalSearch(box, rawQ, onAfter, maxItems = 24) {
+      const q = (rawQ || "").trim().toLowerCase();
       if (!cmdCatalogCache) cmdCatalogCache = buildCmdCatalog();
       const all = cmdCatalogCache;
-      cmdItems = (q ? all.filter(it => `${it.kind} ${it.title} ${it.sub}`.toLowerCase().includes(q)) : all).slice(0, 30);
-      cmdIndex = Math.min(cmdIndex, Math.max(0, cmdItems.length - 1));
-      const box = document.getElementById("cmdResults");
-      if (!cmdItems.length) {
-        box.innerHTML = `<div class="p-6 text-center text-xs text-[var(--muted-foreground)]">No matches for "${esc(q)}".</div>`;
-        return;
+      const list = (q ? all.filter(it => `${it.kind} ${it.title} ${it.sub} ${it.text || ""}`.toLowerCase().includes(q)) : all).slice(0, maxItems);
+      if (!list.length) {
+        box.innerHTML = `<div class="p-5 text-center text-xs text-[var(--muted-foreground)]">No matches for "${esc(rawQ)}".</div>`;
+        return [];
       }
-      box.innerHTML = cmdItems.map((it, i) => `
-        <button type="button" data-cmd-idx="${i}" class="w-full text-left px-3 py-2.5 rounded-xl flex items-center justify-between gap-3 cursor-pointer transition ${
-          i === cmdIndex ? "bg-[var(--primary)]/14 text-[var(--foreground)]" : "hover:bg-[var(--secondary)]/70"
+      box.innerHTML = list.map((it, i) => `
+        <button type="button" data-search-idx="${i}" class="w-full text-left px-3 py-2.5 rounded-xl flex items-center justify-between gap-3 cursor-pointer transition ${
+          onAfter === closeCmdPalette && i === cmdIndex ? "bg-[var(--primary)]/14 text-[var(--foreground)]" : "hover:bg-[var(--secondary)]/70"
         }">
           <div class="min-w-0">
             <div class="text-xs font-medium truncate">${esc(it.title)}</div>
@@ -4340,20 +4614,40 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           <span class="px-2 py-0.5 text-[10px] font-mono rounded-full gold-badge shrink-0">${esc(it.kind)}</span>
         </button>
       `).join("");
-      box.querySelectorAll("[data-cmd-idx]").forEach(btn => {
+      box.querySelectorAll("[data-search-idx]").forEach(btn => {
         btn.addEventListener("click", () => {
-          const idx = Number(btn.dataset.cmdIdx);
-          closeCmdPalette();
-          cmdItems[idx]?.run();
+          const idx = Number(btn.dataset.searchIdx);
+          if (onAfter) onAfter();
+          list[idx]?.run();
         });
       });
+      return list;
+    }
+
+    function renderGlobalDrop() {
+      const drop = document.getElementById("globalSearchDrop");
+      const inp = document.getElementById("globalSearch");
+      if (!drop || !inp) return;
+      const q = inp.value.trim();
+      if (!q) { drop.classList.add("hidden"); globalDropItems = []; return; }
+      drop.classList.remove("hidden");
+      globalDropItems = renderUniversalSearch(drop, q, closeGlobalDrop, 18);
+    }
+
+    function renderCmdResults() {
+      const box = document.getElementById("cmdResults");
+      if (!box) return;
+      const q = (document.getElementById("cmdInput")?.value || "").trim();
+      cmdItems = renderUniversalSearch(box, q, closeCmdPalette, 30);
+      cmdIndex = Math.min(cmdIndex, Math.max(0, cmdItems.length - 1));
     }
 
     function openCmdPalette() {
+      closeGlobalDrop();
       const modal = document.getElementById("commandPalette");
       modal.classList.remove("hidden");
       const inp = document.getElementById("cmdInput");
-      inp.value = "";
+      inp.value = (document.getElementById("globalSearch")?.value || "").trim();
       cmdIndex = 0;
       renderCmdResults();
       setTimeout(() => inp.focus(), 10);
@@ -4404,13 +4698,32 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     document.getElementById("commandPalette").addEventListener("click", (e) => { if (e.target.id === "commandPalette") closeCmdPalette(); });
     document.getElementById("pdfModal").addEventListener("click", (e) => { if (e.target.id === "pdfModal") closePdfModal(); });
     document.getElementById("pdfModalClose").addEventListener("click", closePdfModal);
-    document.getElementById("globalSearch").addEventListener("input", (e) => {
+    const globalSearchEl = document.getElementById("globalSearch");
+    globalSearchEl.addEventListener("input", (e) => {
       const val = e.target.value.trim();
+      searchQuery = val;
+      renderGlobalDrop();
       clearTimeout(searchDebounceTimer);
       searchDebounceTimer = setTimeout(() => {
-        searchQuery = val;
-        renderPanel();
+        if (!["overview", "briefing", "sources", "notebooks"].includes(activeTab)) {
+          renderPanel();
+        }
       }, 140);
+    });
+    globalSearchEl.addEventListener("focus", () => {
+      if (globalSearchEl.value.trim()) renderGlobalDrop();
+    });
+    globalSearchEl.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { closeGlobalDrop(); return; }
+      if (e.key === "Enter" && globalSearchEl.value.trim()) {
+        e.preventDefault();
+        if (globalDropItems.length) { const first = globalDropItems[0]; closeGlobalDrop(); first.run(); }
+        else openCmdPalette();
+      }
+    });
+    document.addEventListener("click", (e) => {
+      const wrap = document.getElementById("globalSearchWrap");
+      if (wrap && !wrap.contains(e.target)) closeGlobalDrop();
     });
 
     window.addEventListener("hashchange", () => {
