@@ -1581,6 +1581,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     const courseFilterLabel = (code) => {
       if (code === "all") return "All Courses";
+      if (code === "GENERAL") return "General / Shared";
       const col = courseColor(code);
       const m = courseMeta(code);
       return `<span class="inline-flex items-center gap-1.5"><span style="color:${col};" class="inline-flex">${m.svg(13)}</span><span>${esc(m.shortName || code)}</span></span>`;
@@ -1894,12 +1895,22 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       const u = String(url || "").toLowerCase();
       if (u.includes("drive.google.com")) return { name: "Google Drive", color: "#15803D", icon: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 2 19h20L12 3z"/><path d="M7 19l5-8 5 8"/></svg>` };
       if (u.includes("docs.google.com/forms") || u.includes("forms.gle") || category === "forms") return { name: "Forms", color: "#7C3AED", icon: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>` };
-      if (u.includes("docs.google.com/presentation") || u.includes("canva.com")) return { name: u.includes("canva.com") ? "Canva" : "Slides", color: "#EA580C", icon: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M12 18v3M8 21h8"/></svg>` };
+      if (u.includes("docs.google.com/presentation") || u.includes("canva.com") || u.includes("canva.link")) return { name: u.includes("canva") ? "Canva" : "Slides", color: "#EA580C", icon: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M12 18v3M8 21h8"/></svg>` };
       if (u.includes("docs.google.com/spreadsheets")) return { name: "Sheets", color: "#16A34A", icon: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>` };
       if (u.includes("docs.google.com") || u.includes("sharepoint") || u.includes("1drv.ms") || u.includes("onedrive")) return { name: u.includes("docs.google") ? "Google Docs" : "OneDrive", color: "#0284C7", icon: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>` };
       if (u.includes("meet.google.com") || u.includes("zoom.us") || u.includes("teams.microsoft") || category === "meetings") return { name: "Meeting", color: "#0F766E", icon: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m22 8-6 4 6 4V8z"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>` };
-      if (u.includes("github.com") || u.includes("colab.research")) return { name: u.includes("github") ? "GitHub" : "Colab", color: "#475569", icon: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>` };
+      if (u.includes("github.com") || u.includes("github.io") || u.includes("colab.research")) return { name: u.includes("github") ? "GitHub" : "Colab", color: "#475569", icon: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>` };
       return { name: "Resource", color: "var(--accent)", icon: ICONS.links };
+    }
+
+    const LINK_WORK_RANK = { project_files: 0, docs: 1, slides_sheets: 2, forms: 3, meetings: 4, other: 5 };
+    function sortLinksForWork(list) {
+      return [...(list || [])].sort((a, b) => {
+        const ra = LINK_WORK_RANK[a.category] ?? 5;
+        const rb = LINK_WORK_RANK[b.category] ?? 5;
+        if (ra !== rb) return ra - rb;
+        return String(b.date || "").localeCompare(String(a.date || ""));
+      });
     }
 
     function renderOverview() {
@@ -2121,6 +2132,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             ${courseCodes.map(code => {
               const fCount = (DATA.courseFiles || []).filter(f => f.course_code === code).length;
               const pCount = (DATA.assignments || []).filter(a => a.course.replace(/\s+/g, "").toUpperCase() === code && !a.submitted).length;
+              const cLinks = sortLinksForWork((DATA.links || []).filter(l => String(l.course || "GENERAL").replace(/\s+/g, "").toUpperCase() === code));
               const hasNb = Boolean((DATA.notebooks || {})[code]);
               const ex = (DATA.exams || []).find(e => e.code.replace(/\s+/g, "").toUpperCase() === code);
               const meta = courseMeta(code);
@@ -2137,10 +2149,20 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                       <div class="flex flex-wrap gap-2.5 text-[11px] font-mono text-[var(--muted-foreground)] pt-0.5">
                         <span>${fCount} files</span>
                         <span>${pCount} pending</span>
+                        ${cLinks.length ? `<span>${cLinks.length} links</span>` : ""}
                         ${ex && ex.type === "scheduled" ? `<span>Exam ${esc(ex.date)}</span>` : ""}
                       </div>
                     </div>
                   </div>
+                  ${cLinks.length ? `
+                    <div class="flex flex-wrap gap-1.5 pt-2 border-t border-[var(--card-border)]">
+                      ${cLinks.slice(0, 3).map(l => {
+                        const svc = linkServiceBadge(l.url, l.category);
+                        return `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="${esc(l.label || l.url)}" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-medium border transition hover:opacity-90" style="color:${svc.color};background:${svc.color}12;border-color:${svc.color}32;">${svc.icon}<span class="truncate max-w-[140px]">${esc(l.label || svc.name)}</span><span class="opacity-70">&#8599;</span></a>`;
+                      }).join("")}
+                      ${cLinks.length > 3 ? `<button type="button" data-open-course-links="${esc(code)}" class="inline-flex items-center px-2 py-1 rounded-lg text-[10px] font-mono border border-[var(--border)] bg-[var(--card-solid)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer transition">+${cLinks.length - 3} more</button>` : ""}
+                    </div>
+                  ` : ""}
                   <div class="flex gap-2">
                     <button type="button" data-open-course-files="${esc(code)}" class="flex-1 px-2.5 py-1.5 text-[11px] font-medium rounded-lg border border-[var(--border)] bg-[var(--card-solid)] hover:bg-[var(--secondary)] cursor-pointer transition">Files</button>
                     ${hasNb ? `<button type="button" data-open-course-nb="${esc(code)}" class="flex-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer transition">AI Notebook</button>` : ""}
@@ -2615,21 +2637,29 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         { key: "02_Lectures_and_Slides", label: "Lectures & Slides", color: "var(--primary)" },
         { key: "03_Assignments_and_Projects", label: "Assignments & Projects", color: "var(--accent)" },
         { key: "04_Other_Resources", label: "Other Course Materials", color: "#64748B" },
+        { key: "05_Shared_Links", label: "Shared Links & Drives", color: "#0284C7" },
       ];
       const normCat = (raw) => {
         const s = String(raw || "");
         if (s === "02_Lectures_and_Slides" || s === "03_Assignments_and_Projects") return s;
         return "04_Other_Resources";
       };
+      const normCourse = (c) => String(c || "GENERAL").replace(/\s+/g, "").toUpperCase() || "GENERAL";
+      const sortCourses = (a, b) => a === "GENERAL" ? 1 : b === "GENERAL" ? -1 : a.localeCompare(b);
       const allFiles = DATA.courseFiles || [];
-      const courses = ["all", ...Array.from(new Set(allFiles.map(f => f.course_code))).sort()];
+      const allLinks = DATA.links || [];
+      const courses = ["all", ...Array.from(new Set([...allFiles.map(f => normCourse(f.course_code)), ...allLinks.map(l => normCourse(l.course))])).sort(sortCourses)];
       const filtered = allFiles.filter(f => {
-        if (fileCourseFilter !== "all" && f.course_code !== fileCourseFilter) return false;
+        if (fileCourseFilter !== "all" && normCourse(f.course_code) !== fileCourseFilter) return false;
         if (fileCategoryFilter !== "all" && normCat(f.category) !== fileCategoryFilter) return false;
         return matchQ(`${f.course_code} ${f.section_name} ${f.filename} ${prettyFileName(f.filename, f.course_code)} ${f.category}`);
       });
+      const filteredLinks = allLinks.filter(l => {
+        if (fileCourseFilter !== "all" && normCourse(l.course) !== fileCourseFilter) return false;
+        if (fileCategoryFilter !== "all" && fileCategoryFilter !== "05_Shared_Links") return false;
+        return matchQ(`${l.course} ${l.label} ${l.url} ${l.group} ${l.sender} ${l.context} ${l.source}`);
+      });
       const totalBytes = filtered.reduce((s, f) => s + (Number(f.size_bytes) || 0), 0);
-      const indexedCount = allFiles.filter(f => Number(f.text_len) > 0).length;
 
       const sourceBadge = (url) => {
         const u = String(url || "");
@@ -2639,26 +2669,49 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         return `<a href="${esc(u)}" target="_blank" rel="noreferrer" class="px-2 py-0.5 rounded-full text-[10px] font-mono border border-[var(--border)] bg-[var(--card-solid)] text-[var(--link)] hover:border-[var(--primary)] transition">i-Ta'LeEm &#8599;</a>`;
       };
 
+      const linkSourceBadge = (src) => {
+        const s = String(src || "").toLowerCase();
+        if (s === "whatsapp") return `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono emerald-badge">WhatsApp</span>`;
+        if (s === "telegram") return `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono gold-badge">Telegram</span>`;
+        if (s === "italeem") return `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono border border-[var(--border)] bg-[var(--card-solid)] text-[var(--link)]">i-Ta'LeEm</span>`;
+        return `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono border border-[var(--border)] bg-[var(--card-solid)] text-[var(--muted-foreground)]">${esc(src || "Link")}</span>`;
+      };
+
       const grouped = new Map();
       for (const f of filtered) {
-        if (!grouped.has(f.course_code)) grouped.set(f.course_code, new Map());
-        const cm = grouped.get(f.course_code);
+        const cc = normCourse(f.course_code);
+        if (!grouped.has(cc)) grouped.set(cc, new Map());
+        const cm = grouped.get(cc);
         const ck = normCat(f.category);
         if (!cm.has(ck)) cm.set(ck, []);
         cm.get(ck).push(f);
       }
-      const courseKeys = Array.from(grouped.keys()).sort();
+      const linksByCourse = new Map();
+      for (const l of filteredLinks) {
+        const cc = normCourse(l.course);
+        if (!linksByCourse.has(cc)) linksByCourse.set(cc, []);
+        linksByCourse.get(cc).push(l);
+      }
+      for (const [cc, list] of linksByCourse.entries()) {
+        linksByCourse.set(cc, sortLinksForWork(list));
+      }
+      const courseKeys = Array.from(new Set([...grouped.keys(), ...linksByCourse.keys()])).sort(sortCourses);
 
       const bodyHtml = !courseKeys.length
-        ? `<div class="surface-card rounded-2xl p-8 text-center text-sm text-[var(--muted-foreground)]">No files match the current filters.</div>`
+        ? `<div class="surface-card rounded-2xl p-8 text-center text-sm text-[var(--muted-foreground)]">No files or links match the current filters.</div>`
         : courseKeys.map(code => {
-            const cm = grouped.get(code);
+            const cm = grouped.get(code) || new Map();
+            const cLinks = linksByCourse.get(code) || [];
             const col = courseColor(code);
             const cCount = Array.from(cm.values()).reduce((s, arr) => s + arr.length, 0);
             const cBytes = Array.from(cm.values()).flat().reduce((s, f) => s + (Number(f.size_bytes) || 0), 0);
+            const headerTitle = code === "GENERAL" ? "General & Shared Workspace" : courseMeta(code).fullName;
+            const metaParts = [esc(code), `${cCount} file(s)`];
+            if (cLinks.length > 0) metaParts.push(`${cLinks.length} link(s)`);
+            if (cBytes > 0) metaParts.push(fmtBytes(cBytes));
 
             const sectionsHtml = catMeta
-              .filter(m => cm.has(m.key) && cm.get(m.key).length > 0)
+              .filter(m => m.key !== "05_Shared_Links" && cm.has(m.key) && cm.get(m.key).length > 0)
               .map(m => {
                 const items = cm.get(m.key);
                 return `
@@ -2701,18 +2754,56 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                   </div>`;
               }).join("");
 
+            const linksSectionHtml = cLinks.length > 0 ? `
+              <div class="p-4 sm:p-5 border-t border-[var(--border)] space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full" style="background:#0284C7;"></span>
+                    <h4 class="font-display text-sm font-semibold">Shared Links &amp; Drives</h4>
+                  </div>
+                  <span class="text-[11px] font-mono text-[var(--muted-foreground)]">${cLinks.length} link(s)</span>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  ${cLinks.map(l => {
+                    const svc = linkServiceBadge(l.url, l.category);
+                    const sub = l.context || l.group || "";
+                    const footLeft = [l.group === "SELF_DROPZONE" ? "WhatsApp Drop Zone" : l.group, l.sender].filter(Boolean).join(" · ") || l.date || "";
+                    return `
+                      <article class="glow-card rounded-2xl p-4 flex flex-col justify-between gap-3">
+                        <div class="space-y-2">
+                          <div class="flex items-center justify-between gap-2">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold border" style="color:${svc.color};background:${svc.color}14;border-color:${svc.color}38;">
+                              ${svc.icon}${esc(svc.name)}
+                            </span>
+                            ${linkSourceBadge(l.source)}
+                          </div>
+                          <div>
+                            <a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="${esc(l.url)}" class="font-display text-sm font-semibold leading-snug hover:text-[var(--link)] hover:underline line-clamp-2">${esc(l.label || l.url)}</a>
+                            ${sub ? `<div class="text-[11px] text-[var(--muted-foreground)] truncate mt-0.5" title="${esc(sub)}">${esc(sub)}</div>` : ""}
+                          </div>
+                        </div>
+                        <div class="pt-2.5 border-t border-[var(--card-border)] flex items-center justify-between gap-2">
+                          <div class="text-[10px] font-mono text-[var(--muted-foreground)] truncate" title="${esc(footLeft)}">${esc(footLeft)}</div>
+                          <a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 text-[10px] font-semibold rounded-lg border border-[var(--border)] bg-[var(--card-solid)] hover:bg-[var(--secondary)] shrink-0 transition">Open Link &#8599;</a>
+                        </div>
+                      </article>`;
+                  }).join("")}
+                </div>
+              </div>` : "";
+
             return `
               <section class="surface-card cv-auto rounded-3xl overflow-hidden reveal">
                 <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3" style="border-left:4px solid ${col};">
                   <div class="flex items-center gap-3.5">
                     ${courseAvatar(code, 42)}
                     <div>
-                      <div class="font-display text-base font-semibold leading-tight">${esc(courseMeta(code).fullName)}</div>
-                      <div class="text-[11px] font-mono text-[var(--muted-foreground)] mt-0.5">${esc(code)} &middot; ${cCount} file(s) &middot; ${fmtBytes(cBytes)}</div>
+                      <div class="font-display text-base font-semibold leading-tight">${esc(headerTitle)}</div>
+                      <div class="text-[11px] font-mono text-[var(--muted-foreground)] mt-0.5">${metaParts.join(" &middot; ")}</div>
                     </div>
                   </div>
                 </div>
                 ${sectionsHtml}
+                ${linksSectionHtml}
               </section>`;
           }).join("");
 
@@ -2721,11 +2812,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           ${editorialBanner({
             eyebrow: "Document Vault · Local & Indexed",
             title: `Curated <span class="italic font-normal text-[var(--primary)]">Course Library</span>`,
-            subtitle: "Lecture slides, assignments, and PDFs pulled from i-Ta'LeEm, Telegram, and WhatsApp—ready for instant inline preview.",
+            subtitle: "Lecture slides, assignments, PDFs, and shared Drive/Docs/Canva links pulled from i-Ta'LeEm, Telegram, and WhatsApp—ready in one click.",
             stats: [
-              { label: "Showing", value: filtered.length },
+              { label: "Files", value: filtered.length },
+              { label: "Links", value: filteredLinks.length, color: "#0284C7" },
               { label: "Vault Size", value: fmtBytes(totalBytes) },
-              { label: "PDF Indexed", value: indexedCount, color: "var(--success)" },
             ],
           })}
 
@@ -3842,6 +3933,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       panel.querySelectorAll("[data-open-course-files]").forEach(btn => btn.addEventListener("click", () => {
         fileCourseFilter = btn.dataset.openCourseFiles;
         fileCategoryFilter = "all";
+        switchTab("files");
+      }));
+      panel.querySelectorAll("[data-open-course-links]").forEach(btn => btn.addEventListener("click", () => {
+        fileCourseFilter = btn.dataset.openCourseLinks;
+        fileCategoryFilter = "05_Shared_Links";
         switchTab("files");
       }));
       panel.querySelectorAll("[data-open-course-nb]").forEach(btn => btn.addEventListener("click", () => {
