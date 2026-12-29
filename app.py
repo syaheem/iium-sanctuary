@@ -25,6 +25,7 @@ import argparse
 import datetime as dt
 import gzip
 import hashlib
+import html as html_mod
 import http.server
 import json
 import os
@@ -255,17 +256,21 @@ def classify_link(url: str, context: str = "") -> str:
     return "other"
 
 
-def infer_link_course(url: str, group: str = "", context: str = "") -> str:
+def infer_link_course(url: str, group: str = "", context: str = "", resolved_title: str = "") -> str:
     """Infer any 4-letter + 4-digit IIUM course code (e.g. CSCI2304, INFO2101, UNGS1301)."""
-    combined = f"{group} {context} {url}".upper()
+    combined = f"{group} {resolved_title} {context} {url}".upper()
     m = re.search(r"\b([A-Z]{4})\s?(\d{4})\b", combined)
     if m:
         return f"{m.group(1)}{m.group(2)}"
+    if "USRAH" in combined:
+        return "CCUB1062"
     return "GENERAL"
 
 
-def friendly_link_label(url: str, context: str = "") -> str:
+def friendly_link_label(url: str, context: str = "", resolved_title: str = "") -> str:
     """Generate a short, scannable title so the user never has to read raw URLs."""
+    if resolved_title:
+        return resolved_title
     u = (url or "").lower()
     if "drive.google.com/drive/folders" in u:
         return "Google Drive Project Folder"
@@ -297,29 +302,102 @@ def friendly_link_label(url: str, context: str = "") -> str:
     return m.group(1) if m else url[:50]
 
 
+_CLOUD_TITLE_HOSTS = (
+    "docs.google.com/document",
+    "docs.google.com/spreadsheets",
+    "docs.google.com/presentation",
+    "drive.google.com/drive/folders",
+    "drive.google.com/file",
+)
+_GENERIC_CLOUD_TITLES = {
+    "google docs",
+    "google sheets",
+    "google slides",
+    "google drive",
+    "sign in",
+    "sign in - google accounts",
+    "onedrive",
+    "error",
+    "page not found",
+    "unsupported client",
+}
+
+
+def resolve_cloud_link_title(url: str, cache: dict[str, str]) -> tuple[str, bool]:
+    """Fetch and cache the public HTML <title> for bare Google Drive/Docs/Sheets/Slides links."""
+    u = (url or "").lower()
+    if not any(h in u for h in _CLOUD_TITLE_HOSTS):
+        return "", False
+    if url in cache:
+        return str(cache[url] or ""), False
+    title = ""
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
+        with urllib.request.urlopen(req, timeout=4) as resp:
+            chunk = resp.read(65536).decode("utf-8", errors="ignore")
+        m = re.search(r"<title[^>]*>(.*?)</title>", chunk, flags=re.S | re.I)
+        if m:
+            raw = html_mod.unescape(" ".join(m.group(1).split())).strip()
+            raw = re.sub(r"\s*[–—-]\s*Google\s+(Docs|Sheets|Slides|Drive)\s*$", "", raw, flags=re.I).strip()
+            if raw and raw.lower() not in _GENERIC_CLOUD_TITLES and "google accounts" not in raw.lower():
+                title = raw[:120]
+    except Exception:
+        title = ""
+    cache[url] = title
+    return title, True
+
+
+def _is_noisy_link(url: str, group: str = "") -> bool:
+    u = (url or "").lower()
+    if "italeemc.iium.edu.my/mod/forum/discuss.php" in u:
+        return True
+    if group == "SELF_DROPZONE" and ("vt.tiktok.com" in u or "tiktok.com/" in u):
+        return True
+    return False
+
+
 def extract_shared_links(
     messages: list[dict[str, Any]],
     announcements: list[dict[str, str]],
+    data_dir: pathlib.Path | None = None,
 ) -> list[dict[str, str]]:
-    """Extract and deduplicate HTTP/HTTPS URLs from WhatsApp, Telegram, and i-Ta'LeEm announcements."""
+    """Extract, enrich, deduplicate, and classify HTTP/HTTPS URLs from chats and announcements."""
     url_re = re.compile(r"https?://[^\s<>'\"\)\]]+", re.IGNORECASE)
     seen: set[str] = set()
     items: list[dict[str, str]] = []
 
+    use_remote = bool(data_dir and data_dir.exists())
+    title_cache_path = (data_dir / "link_titles_cache.json") if use_remote else None
+    title_cache: dict[str, str] = read_json(title_cache_path, {}) if title_cache_path else {}
+    if not isinstance(title_cache, dict):
+        title_cache = {}
+    cache_dirty = False
+
+    overrides_path = (data_dir / "link_overrides.json") if use_remote else None
+    overrides: dict[str, Any] = read_json(overrides_path, {}) if overrides_path else {}
+    if not isinstance(overrides, dict):
+        overrides = {}
+
     for m in messages:
         text = str(m.get("text") or "")
+        grp = str(m.get("chat_name") or "")
+        ctx = " ".join(text.split())[:180]
+        msg_items: list[dict[str, str]] = []
         for raw in url_re.findall(text):
             url = raw.rstrip(".,;:!?")
-            if url in seen:
+            if url in seen or _is_noisy_link(url, grp):
                 continue
             seen.add(url)
-            ctx = " ".join(text.split())[:180]
-            grp = str(m.get("chat_name") or "")
-            items.append(
+            resolved_title = ""
+            if title_cache_path is not None:
+                resolved_title, changed = resolve_cloud_link_title(url, title_cache)
+                if changed:
+                    cache_dirty = True
+            msg_items.append(
                 {
                     "url": url,
-                    "label": friendly_link_label(url, ctx),
-                    "course": infer_link_course(url, grp, ctx),
+                    "label": friendly_link_label(url, ctx, resolved_title),
+                    "course": infer_link_course(url, grp, ctx, resolved_title),
                     "category": classify_link(url, ctx),
                     "source": str(m.get("source") or "chat"),
                     "group": grp,
@@ -328,16 +406,23 @@ def extract_shared_links(
                     "context": ctx,
                 }
             )
+        known_courses = {it["course"] for it in msg_items if it["course"] != "GENERAL"}
+        if len(known_courses) == 1:
+            inherited = next(iter(known_courses))
+            for it in msg_items:
+                if it["course"] == "GENERAL":
+                    it["course"] = inherited
+        items.extend(msg_items)
 
     for a in announcements:
         body = str(a.get("body") or "")
+        grp = str(a.get("course") or "")
+        ctx = str(a.get("title") or "")[:180]
         for raw in url_re.findall(body):
             url = raw.rstrip(".,;:!?")
-            if url in seen:
+            if url in seen or _is_noisy_link(url, grp):
                 continue
             seen.add(url)
-            ctx = str(a.get("title") or "")[:180]
-            grp = str(a.get("course") or "")
             items.append(
                 {
                     "url": url,
@@ -351,6 +436,22 @@ def extract_shared_links(
                     "context": ctx,
                 }
             )
+
+    if cache_dirty and title_cache_path is not None:
+        try:
+            tmp_tc = title_cache_path.with_suffix(".tmp")
+            tmp_tc.write_text(json.dumps(title_cache, indent=2, ensure_ascii=False), encoding="utf-8")
+            tmp_tc.replace(title_cache_path)
+        except Exception:
+            pass
+
+    for it in items:
+        ov = overrides.get(it["url"])
+        if isinstance(ov, dict):
+            if ov.get("course"):
+                it["course"] = str(ov["course"]).strip().upper()
+            if ov.get("label"):
+                it["label"] = str(ov["label"]).strip()
 
     items.sort(key=lambda x: x["date"], reverse=True)
     return items
@@ -439,7 +540,7 @@ def build_payload(data_dir: pathlib.Path) -> dict[str, Any]:
         "announcements": announcements,
         "courseFiles": course_files,
         "messages": messages,
-        "links": extract_shared_links(messages, announcements),
+        "links": extract_shared_links(messages, announcements, data_dir=data_dir),
         "notebooks": read_json(data_dir / "notebooklm_map.json", {}),
         "sources": {
             "courses": sources.get("courses") or [],
@@ -1914,6 +2015,21 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       });
     }
 
+    function getAllKnownCourseCodes() {
+      const set = new Set();
+      (DATA.sources?.courses || []).forEach(c => { const k = String(c || "").replace(/\s+/g, "").toUpperCase(); if (k) set.add(k); });
+      (DATA.courseFiles || []).forEach(f => { const k = String(f.course_code || "").replace(/\s+/g, "").toUpperCase(); if (k) set.add(k); });
+      (DATA.exams || []).forEach(e => { const k = String(e.code || "").replace(/\s+/g, "").toUpperCase(); if (k) set.add(k); });
+      (DATA.links || []).forEach(l => { const k = String(l.course || "").replace(/\s+/g, "").toUpperCase(); if (k && k !== "GENERAL") set.add(k); });
+      return [...Array.from(set).sort(), "GENERAL"];
+    }
+
+    function linkCourseSelectHtml(url, curCourse) {
+      const norm = String(curCourse || "GENERAL").replace(/\s+/g, "").toUpperCase() || "GENERAL";
+      const opts = getAllKnownCourseCodes().map(c => `<option value="${esc(c)}"${c === norm ? " selected" : ""}>${c === "GENERAL" ? "General / Shared" : esc(c)}</option>`).join("");
+      return `<select data-assign-link-course="${esc(url)}" title="Assign link to a course" class="px-1.5 py-1 text-[10px] font-mono rounded-lg border border-[var(--border)] bg-[var(--card-solid)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)] cursor-pointer max-w-[116px]">${opts}</select>`;
+    }
+
     function renderOverview() {
       const scheduled = getScheduledExamsSorted();
       const upcoming = scheduled.filter(e => e._days !== null && e._days >= 0);
@@ -2784,7 +2900,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                           </div>
                         </div>
                         <div class="pt-2.5 border-t border-[var(--card-border)] flex items-center justify-between gap-2">
-                          <div class="text-[10px] font-mono text-[var(--muted-foreground)] truncate" title="${esc(footLeft)}">${esc(footLeft)}</div>
+                          <div class="flex items-center gap-1.5 min-w-0">
+                            ${linkCourseSelectHtml(l.url, l.course)}
+                          </div>
                           <a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 text-[10px] font-semibold rounded-lg border border-[var(--border)] bg-[var(--card-solid)] hover:bg-[var(--secondary)] shrink-0 transition">Open Link &#8599;</a>
                         </div>
                       </article>`;
@@ -3004,7 +3122,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             ${filtered.map(l => {
               const svc = linkServiceBadge(l.url, l.category);
               return `
-                <a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" class="glow-card rounded-2xl p-5 flex flex-col justify-between gap-3">
+                <article class="glow-card rounded-2xl p-5 flex flex-col justify-between gap-3">
                   <div class="space-y-2.5">
                     <div class="flex items-center justify-between gap-2">
                       <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[10px] font-mono font-semibold border" style="color:${svc.color};background:${svc.color}14;border-color:${svc.color}38;">
@@ -3012,17 +3130,20 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                       </span>
                       ${coursePill(l.course || "GENERAL")}
                     </div>
-                    <div class="font-display text-sm font-semibold text-[var(--foreground)] leading-snug flex items-start justify-between gap-2">
+                    <a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" class="font-display text-sm font-semibold text-[var(--foreground)] hover:text-[var(--link)] hover:underline leading-snug flex items-start justify-between gap-2">
                       <span class="line-clamp-2">${esc(l.label || l.url)}</span>
                       <span class="text-[var(--link)] shrink-0 mt-0.5">&#8599;</span>
-                    </div>
+                    </a>
                     ${l.context ? `<p class="text-[11px] text-[var(--muted-foreground)] line-clamp-2 leading-relaxed">${esc(l.context)}</p>` : ""}
                   </div>
                   <div class="pt-2.5 border-t border-[var(--card-border)] flex items-center justify-between gap-2 text-[10px] font-mono text-[var(--muted-foreground)]">
-                    <span class="truncate">${esc(l.group)}${l.sender ? " · " + esc(l.sender) : ""}</span>
-                    <span class="px-1.5 py-0.5 rounded-full uppercase ${l.source === "whatsapp" ? "emerald-badge" : "gold-badge"} shrink-0">${esc(l.source)}</span>
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      ${linkCourseSelectHtml(l.url, l.course)}
+                      <span class="px-1.5 py-0.5 rounded-full uppercase ${l.source === "whatsapp" ? "emerald-badge" : "gold-badge"} shrink-0">${esc(l.source)}</span>
+                    </div>
+                    <a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 text-[10px] font-semibold rounded-lg border border-[var(--border)] bg-[var(--card-solid)] hover:bg-[var(--secondary)] text-[var(--foreground)] shrink-0 transition">Open &#8599;</a>
                   </div>
-                </a>`;
+                </article>`;
             }).join("") || `<div class="surface-card rounded-2xl p-8 text-center text-sm text-[var(--muted-foreground)] md:col-span-2 lg:col-span-3">No shared links match the current filter.</div>`}
           </div>
         </div>
@@ -3936,6 +4057,29 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         fileCategoryFilter = "all";
         switchTab("files");
       }));
+      panel.querySelectorAll("[data-assign-link-course]").forEach(sel => {
+        sel.addEventListener("change", async (e) => {
+          e.stopPropagation();
+          const url = sel.dataset.assignLinkCourse;
+          const course = sel.value;
+          try {
+            const res = await fetch("/api/link-course", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ url, course }),
+            });
+            const data = await res.json();
+            if (!res.ok || data.error) throw new Error(data.error || ("HTTP " + res.status));
+            (DATA.links || []).forEach(l => { if (l.url === url) l.course = course; });
+            cmdCatalogCache = null;
+            showStatus(`Assigned link to ${course === "GENERAL" ? "General / Shared" : course}.`);
+            renderPanel(false, true);
+          } catch (err) {
+            showStatus("Failed to assign link course: " + err.message, true);
+          }
+        });
+      });
+
       panel.querySelectorAll("[data-open-course-links]").forEach(btn => btn.addEventListener("click", () => {
         fileCourseFilter = btn.dataset.openCourseLinks;
         fileCategoryFilter = "05_Shared_Links";
@@ -4392,6 +4536,8 @@ class PayloadCache:
         "my_notes.md",
         "notebooklm_map.json",
         "wa_listener.log",
+        "link_titles_cache.json",
+        "link_overrides.json",
     )
     _WATCH_DIRS = ("digests", "courses")
 
@@ -4699,6 +4845,34 @@ def serve_dashboard(data_dir: pathlib.Path, port: int, open_browser: bool = True
                 nb_path.write_text(json.dumps(nb_map, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
                 payload_cache.invalidate()
                 self._send(200, "application/json; charset=utf-8", b'{"ok":true}')
+                return
+
+            if path == "/api/link-course":
+                url = str(req_data.get("url") or "").strip()
+                course = str(req_data.get("course") or "").strip().upper()
+                if not url.startswith(("http://", "https://")) or len(url) > 2000:
+                    self._send(400, "application/json; charset=utf-8", b'{"error":"invalid url"}')
+                    return
+                if not re.fullmatch(r"GENERAL|[A-Z0-9]{2,16}", course):
+                    self._send(400, "application/json; charset=utf-8", b'{"error":"invalid course code"}')
+                    return
+                try:
+                    ov_path = data_dir / "link_overrides.json"
+                    overrides = read_json(ov_path, {})
+                    if not isinstance(overrides, dict):
+                        overrides = {}
+                    entry = overrides.get(url)
+                    if not isinstance(entry, dict):
+                        entry = {}
+                    entry["course"] = course
+                    overrides[url] = entry
+                    tmp_ov = ov_path.with_suffix(".tmp")
+                    tmp_ov.write_text(json.dumps(overrides, indent=2, ensure_ascii=False), encoding="utf-8")
+                    tmp_ov.replace(ov_path)
+                    payload_cache.invalidate()
+                    self._send(200, "application/json; charset=utf-8", json.dumps({"ok": True, "url": url, "course": course}).encode("utf-8"))
+                except Exception as exc:
+                    self._send(500, "application/json; charset=utf-8", json.dumps({"error": str(exc)}).encode("utf-8"))
                 return
 
             if path == "/api/notes":
